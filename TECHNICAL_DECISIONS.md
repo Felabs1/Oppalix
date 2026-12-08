@@ -55,3 +55,4 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
 | O4 | Price source for quotes | Not decided | |
 | O5 | How browser traders reach the maker | Our own `/wss/` endpoint, or multi-hop through a public node | See [ARCHITECTURE.md](ARCHITECTURE.md) open question 1 |
 | O6 | `store_sync_writes` on the maker node | On or off | On protects recent channel writes after a crash, but lowers throughput |
+| O7 | Email sign-in (proposal) | Not decided; needs research | Goal: easier onboarding for users without a wallet. Not covered by the Fiber or Nervos docs. Constraint: users must keep control of their keys, or Oppalix becomes custodial. The documented no-seed-phrase options are passkeys and passwords ([fiber-pay](https://www.fiber.world/docs/build/community-sdk/fiber-pay), community-maintained; v0.3.1 declares Fiber JS 0.9.x) |

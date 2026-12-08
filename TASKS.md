@@ -26,8 +26,9 @@ In priority order. **P0** is needed for a working hackathon demo, **P1** complet
   - browser Fiber node with fiber-js
   - opening channels with external funding
   - quote and swap screens with clear status
-- [ ] **P1-4. Test with real users** from the Nervos community and collect feedback.
-- [ ] **P1-5. Finish quest fields 10 and 14** with real results, and submit by 2026-12-17 (deadline 2026-12-19).
+- [ ] **P1-4. Email sign-in (proposal):** research how users can sign in with an email address while keeping control of their keys, then decide O7 in [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md) and build it.
+- [ ] **P1-5. Test with real users** from the Nervos community and collect feedback.
+- [ ] **P1-6. Finish quest fields 10 and 14** with real results, and submit by 2026-12-17 (deadline 2026-12-19).
 
 ## P2: after the core works
 

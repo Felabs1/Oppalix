@@ -21,6 +21,7 @@ Nothing, because there's no code yet.
 | Cross-Chain Hub | Described as in the "prototype verification stage" | Later phase, Testnet only |
 | Browser access to the maker | The docs don't explain how to give our own node a `/wss/` address | Open question; see [ARCHITECTURE.md](ARCHITECTURE.md) |
 | Hold invoices in fiber-js | `settleInvoice` exists, but the docs warn about the SDK's pinned invoice type | Verify in fiber-js v0.10.1 |
+| Email sign-in (proposed) | Not covered; the docs only cover passkey- and password-backed credentials (fiber-pay) | Research a way that keeps users in control of their keys |
 
 ## Next
 

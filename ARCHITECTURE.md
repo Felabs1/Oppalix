@@ -47,6 +47,7 @@ The language for this service is still open; see [TECHNICAL_DECISIONS.md](TECHNI
 - A web app that connects a CKB wallet through CCC (for example JoyID).
 - It runs a Fiber node inside the browser with `@nervosnetwork/fiber-js`.
 - It opens channels with **external funding**, so the wallet keeps its key.
+- **Proposed: email sign-in** for users who don't have a crypto wallet, to make onboarding easier. Neither the Fiber docs nor the Nervos docs cover email sign-in. The closest documented option is the community SDK fiber-pay, whose browser credentials are backed by passkeys or passwords. See open question 4 and decision O7.
 - For early testing, the trader is a second native `fnn` node driven by a script.
 
 ### 4. CKB Testnet
@@ -92,6 +93,7 @@ Fiber's Cross-Chain Hub (CCH) plus an LND node. The docs describe CCH as a proto
 1. **Browser access to the maker node.** Browser traders need a `/wss/` address for our maker node. The docs show public nodes on `tcp/443/wss` but don't explain how to configure that on our own `fnn`. The fallback is for the browser node to connect to a public Testnet node (bottle or bracer) and reach the maker through multi-hop routing.
 2. **Hold invoices in fiber-js.** The docs show `settleInvoice` in fiber-js, but they also warn that if the SDK's pinned invoice type requires a preimage, you should use the native JSON-RPC hold-invoice request. This needs checking in fiber-js v0.10.1.
 3. **Swap service API format and storage.** Not decided yet.
+4. **Email sign-in without custody.** Email sign-in must not give Oppalix control of users' keys; otherwise Oppalix becomes the custodial exchange it's meant to replace. Who holds the key behind an email login, and how the user recovers it, needs research outside the docs.
 
 ## Sources
 

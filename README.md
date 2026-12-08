@@ -12,6 +12,7 @@ Each trade is an off-chain payment inside a Fiber channel, so a trade doesn't wa
 - The trader asks for a quote and swaps between CKB and a token. The first pair is **CKB ↔ cWBTC**, a Testnet token.
 - Each swap uses **two hold invoices locked to the same payment hash**, so neither side can take both assets.
 - Later: swaps to and from Bitcoin Lightning through Fiber's Cross-Chain Hub.
+- **Proposed:** sign in with an email address, so new users can start without a crypto wallet. The approach isn't decided yet; see open decision O7 in [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md).
 
 **Who it's for:** active traders and market makers who want exchange-level speed without handing their funds to an exchange.
 
