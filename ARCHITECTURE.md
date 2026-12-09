@@ -27,9 +27,10 @@
 ## Components
 
 ### 1. Maker node
-- Fiber's native node `fnn` v0.10.1, run with Docker.
+- Fiber's native node `fnn` v0.10.1. Locally it runs as the native binary; a server deployment will use Docker (decision D5).
 - It holds Oppalix's liquidity: CKB channels and cWBTC channels with traders.
-- JSON-RPC listens on `127.0.0.1:8227` only. P2P uses port `8228`.
+- JSON-RPC listens on `127.0.0.1:8227` only. P2P uses port `8228`, for both plain TCP and WebSocket (`/tcp/8228/ws`), as its startup log shows.
+- Folder: `nodes/maker/`. Only `config.yml` is in git; the encrypted key, database and backups stay local.
 
 ### 2. Swap service (our backend)
 
@@ -48,7 +49,7 @@ The language for this service is still open; see [TECHNICAL_DECISIONS.md](TECHNI
 - It runs a Fiber node inside the browser with `@nervosnetwork/fiber-js`.
 - It opens channels with **external funding**, so the wallet keeps its key.
 - **Proposed: email sign-in** for users who don't have a crypto wallet, to make onboarding easier. Neither the Fiber docs nor the Nervos docs cover email sign-in. The closest documented option is the community SDK fiber-pay, whose browser credentials are backed by passkeys or passwords. See open question 4 and decision O7.
-- For early testing, the trader is a second native `fnn` node driven by a script.
+- For early testing, the trader is a second native `fnn` node in `nodes/trader/`. It uses P2P `127.0.0.1:8238` and RPC `127.0.0.1:8237`, and is driven by scripts.
 
 ### 4. CKB Testnet
 Used only for channel funding and channel closing transactions. Trades themselves never touch the chain.
@@ -90,7 +91,7 @@ Fiber's Cross-Chain Hub (CCH) plus an LND node. The docs describe CCH as a proto
 
 ## Open questions
 
-1. **Browser access to the maker node.** Browser traders need a `/wss/` address for our maker node. The docs show public nodes on `tcp/443/wss` but don't explain how to configure that on our own `fnn`. The fallback is for the browser node to connect to a public Testnet node (bottle or bracer) and reach the maker through multi-hop routing.
+1. **Browser access to the maker node.** Browser traders need a `/ws/` or `/wss/` address for our maker node. Update 2026-12-10: our `fnn` already listens for WebSocket on its P2P port (`/tcp/8228/ws`, from the startup log), which is enough for local development over `/ws/`. HTTPS pages need `/wss/`, which means TLS in front of that port. The docs show public nodes on `tcp/443/wss` but don't explain how to set that up. The fallback is for the browser node to connect to a public Testnet node (bottle or bracer) and reach the maker through multi-hop routing.
 2. **Hold invoices in fiber-js.** The docs show `settleInvoice` in fiber-js, but they also warn that if the SDK's pinned invoice type requires a preimage, you should use the native JSON-RPC hold-invoice request. This needs checking in fiber-js v0.10.1.
 3. **Swap service API format and storage.** Not decided yet.
 4. **Email sign-in without custody.** Email sign-in must not give Oppalix control of users' keys; otherwise Oppalix becomes the custodial exchange it's meant to replace. Who holds the key behind an email login, and how the user recovers it, needs research outside the docs.

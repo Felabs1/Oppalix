@@ -21,9 +21,17 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
 - **Trade-off:** Until expiry, the trader can choose whether to complete the swap. That's a free option against the maker. The final-hop TLC expiry is at least about 160 minutes. We limit the risk with short quote windows, spreads and per-trader limits.
 - **Source:** https://www.fiber.world/docs/concept/payments/invoice-guide
 
-### D5. Maker node: `fnn` v0.10.1 via Docker, version pinned
-- **Why:** v0.10.1 is the release the docs cover. Docker means no Rust toolchain is needed. The docs recommend pinning a version tag to avoid unexpected upgrades.
-- **Source:** https://www.fiber.world/docs/quick-start/run-a-node/docker
+### D5. Fiber nodes: `fnn` v0.10.1, version pinned. Native binary locally, Docker on a server
+- **Why:** v0.10.1 is the release the docs cover. The docs recommend pinning a version tag to avoid unexpected upgrades. Neither option needs a Rust toolchain.
+- **Changed 2026-12-10 (task P0-1):** for local development we run the native binary, not Docker.
+  - Fiber's own two-node cWBTC walkthrough uses the native binary on an Apple Silicon Mac, so we follow the docs step by step.
+  - With the native binary, each node's RPC stays on `127.0.0.1`, as the template ships. With Docker, two nodes need container networking, and RPC has to listen on `0.0.0.0` inside each container, which the docs warn about.
+  - Docker remains the plan for deploying the maker to a server.
+- **How it's set up:**
+  - `scripts/install-fnn.sh` downloads the official release into `bin/`.
+  - Each node's `config.yml` is committed, because it holds no secrets and every setting stays reviewable.
+  - Keys, node databases, backups and binaries are git-ignored (`nodes/*/*` except `config.yml`, and `bin/`).
+- **Sources:** https://www.fiber.world/docs/quick-start/transfer-stablecoin, https://www.fiber.world/docs/quick-start/run-a-node/docker
 
 ### D6. cWBTC is the first token
 - **Why:** It's the Testnet token used in Fiber's own tutorials. It has a faucet, and the public Testnet nodes accept channels of 10 cWBTC.
