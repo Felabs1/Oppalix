@@ -1,0 +1,13 @@
+# Fiber binaries downloaded by scripts/install-fnn.sh
+bin/
+
+# Node folders: only config.yml goes into git.
+# Private keys (ckb/key), node databases and logs stay on this machine.
+nodes/*/*
+!nodes/*/config.yml
+
+# Backups created by `sed -i.bak`
+*.bak
+
+# macOS
+.DS_Store
