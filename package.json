@@ -8,10 +8,15 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "lint": "biome check",
+    "lint:fix": "biome check --write",
     "test": "node --test swap/*.test.ts",
-    "swap": "node swap/run-swap.ts"
+    "swap": "node swap/run-swap.ts",
+    "recover": "node swap/recover.ts",
+    "status": "node swap/status.ts"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.10",
     "@types/node": "24.19.4",
     "typescript": "7.0.2"
   }

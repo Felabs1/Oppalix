@@ -1,21 +1,26 @@
-// The safety checks of an Oppalix swap. They're plain functions with no network
-// calls, so they're easy to test (see checks.test.ts).
+// What each side checks before it acts: the other side's invoice (swap steps 3
+// and 5) and the secret the maker learns (step 8). Plain functions with no
+// network calls, so they're easy to test (see checks.test.ts).
 //
 // The rules follow the Fiber docs:
 // - Hold invoices: https://www.fiber.world/docs/concept/payments/hold-invoice
-// - The Cross-Chain Hub's "Expiry Cascade" and "Preimage Verification":
+// - The Cross-Chain Hub's "Preimage Verification":
 //   https://www.fiber.world/docs/res/cross-chain-htlc
 //
 // Each check returns a list of problems. An empty list means it passed.
 
 import { createHash, randomBytes } from "node:crypto";
-import { fromHex } from "./rpc.ts";
+import { encodeScript, type Script, TESTNET_CURRENCY } from "./asset.ts";
+import { formatMinutes } from "./format.ts";
+import { fromHex, sameHex, strip0x } from "./hex.ts";
 
 // ---------------------------------------------------------------- secrets
 
 /** SHA-256 of a 0x-prefixed hex string, returned as 0x-prefixed hex. */
 export function sha256Hex(hex: string): string {
-  return `0x${createHash("sha256").update(Buffer.from(strip0x(hex), "hex")).digest("hex")}`;
+  return `0x${createHash("sha256")
+    .update(Buffer.from(strip0x(hex), "hex"))
+    .digest("hex")}`;
 }
 
 /** A fresh 32-byte secret P and its hash H = sha256(P). */
@@ -30,44 +35,6 @@ export function checkPreimage(preimage: string | null | undefined, paymentHash: 
   if (!/^0x[0-9a-fA-F]{64}$/.test(preimage)) return [`preimage isn't 32 bytes of hex: ${preimage}`];
   if (!sameHex(sha256Hex(preimage), paymentHash)) return ["sha256(preimage) doesn't match the payment hash"];
   return [];
-}
-
-// ---------------------------------------------------------------- scripts
-
-/** A CKB script, as the RPC takes it in JSON. */
-export type Script = { code_hash: string; hash_type: "type" | "data" | "data1" | "data2"; args: string };
-
-/** Testnet cWBTC, from https://www.fiber.world/docs/quick-start/transfer-stablecoin */
-export const CWBTC: Script = {
-  code_hash: "0x25c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb",
-  hash_type: "type",
-  args: "0x9a1086531ed6dc69e0bd44cef5278e03faf3015b31aff60b08fb87663ce8507100000000",
-};
-
-const HASH_TYPES = { data: 0, type: 1, data1: 2, data2: 4 } as const;
-
-/**
- * Encodes a script the way parse_invoice reports an invoice's udt_script:
- * CKB's molecule "table" format. Layout, with all integers 4-byte little-endian:
- *   total size | offset of code_hash | offset of hash_type | offset of args
- *   | code_hash (32 bytes) | hash_type (1 byte) | args length | args
- */
-export function encodeScript(script: Script): string {
-  const codeHash = Buffer.from(strip0x(script.code_hash), "hex");
-  const args = Buffer.from(strip0x(script.args), "hex");
-  if (codeHash.length !== 32) throw new RangeError("code_hash must be 32 bytes");
-  const header = 16; // the size field plus three offsets
-  const total = header + 32 + 1 + 4 + args.length;
-  const out = Buffer.alloc(total);
-  out.writeUInt32LE(total, 0);
-  out.writeUInt32LE(header, 4);
-  out.writeUInt32LE(header + 32, 8);
-  out.writeUInt32LE(header + 33, 12);
-  codeHash.copy(out, header);
-  out.writeUInt8(HASH_TYPES[script.hash_type], header + 32);
-  out.writeUInt32LE(args.length, header + 33);
-  args.copy(out, header + 37);
-  return `0x${out.toString("hex")}`;
 }
 
 // ---------------------------------------------------------------- invoices
@@ -120,16 +87,19 @@ export function finalExpiryDeltaMs(invoice: Invoice): bigint {
 export function checkInvoice(invoice: Invoice, want: InvoiceExpectations): string[] {
   const problems: string[] = [];
 
-  if (invoice.currency !== "Fibt") problems.push(`currency is ${invoice.currency}, not Fibt (Testnet)`);
+  if (invoice.currency !== TESTNET_CURRENCY)
+    problems.push(`currency is ${invoice.currency}, not ${TESTNET_CURRENCY} (Testnet)`);
 
   if (invoice.amount === undefined) problems.push("invoice has no amount");
   else if (fromHex(invoice.amount) !== want.amount)
     problems.push(`amount is ${fromHex(invoice.amount)}, expected ${want.amount}`);
 
-  if (!sameHex(invoice.data.payment_hash, want.paymentHash)) problems.push("payment hash doesn't match the swap's hash");
+  if (!sameHex(invoice.data.payment_hash, want.paymentHash))
+    problems.push("payment hash doesn't match the swap's hash");
 
   const algorithm = attr(invoice, "hash_algorithm");
-  if (algorithm !== "sha256") problems.push(`hash algorithm is ${String(algorithm ?? "ckb_hash (the default)")}, not sha256`);
+  if (algorithm !== "sha256")
+    problems.push(`hash algorithm is ${String(algorithm ?? "ckb_hash (the default)")}, not sha256`);
 
   const udt = attr(invoice, "udt_script");
   if (want.asset === null) {
@@ -139,19 +109,26 @@ export function checkInvoice(invoice: Invoice, want: InvoiceExpectations): strin
   }
 
   const payee = attr(invoice, "payee_public_key");
-  if (typeof payee !== "string" || !sameHex(payee, want.payee)) problems.push("invoice isn't payable to the expected node");
+  if (typeof payee !== "string" || !sameHex(payee, want.payee))
+    problems.push("invoice isn't payable to the expected node");
 
   const delta = finalExpiryDeltaMs(invoice);
   if (delta > want.maxFinalExpiryDeltaMs)
-    problems.push(`final expiry ${minutes(delta)} is longer than the allowed ${minutes(want.maxFinalExpiryDeltaMs)}`);
+    problems.push(
+      `final expiry ${formatMinutes(delta)} is longer than the allowed ${formatMinutes(want.maxFinalExpiryDeltaMs)}`,
+    );
   if (want.minFinalExpiryDeltaMs !== undefined && delta < want.minFinalExpiryDeltaMs)
-    problems.push(`final expiry ${minutes(delta)} is shorter than the required ${minutes(want.minFinalExpiryDeltaMs)}`);
+    problems.push(
+      `final expiry ${formatMinutes(delta)} is shorter than the required ${formatMinutes(want.minFinalExpiryDeltaMs)}`,
+    );
 
   const expiresAt = invoiceExpiresAtMs(invoice);
   if (expiresAt === undefined) {
     problems.push("invoice has no expiry time");
   } else if (expiresAt - want.nowMs < want.minRemainingMs) {
-    problems.push(`invoice expires in ${minutes(expiresAt - want.nowMs)}, needs at least ${minutes(want.minRemainingMs)}`);
+    problems.push(
+      `invoice expires in ${formatMinutes(expiresAt - want.nowMs)}, needs at least ${formatMinutes(want.minRemainingMs)}`,
+    );
   }
 
   return problems;
@@ -163,78 +140,9 @@ export function invoiceExpiresAtMs(invoice: Invoice): bigint | undefined {
   return typeof seconds === "string" ? fromHex(invoice.data.timestamp) + fromHex(seconds) * 1000n : undefined;
 }
 
-// ---------------------------------------------------------------- timing
-//
-// How long a payment stays locked (its TLC expiry) isn't simply the invoice's
-// final expiry. From Fiber v0.10.1's source (crates/fiber-lib/src/fiber/graph.rs,
-// rand_tlc_expiry_delta), not the docs: the payer's node adds a random privacy
-// padding of 1 to n times 4 hours, bounded by the payment's tlc_expiry_limit
-// (default 14 days). With a limit under final expiry + 8 h, the padding is
-// exactly 4 h. Our Testnet runs measured locks of 5 to 7 days with the default.
-
-/** The smallest privacy padding Fiber adds to a payment's lock. */
-export const PRIVACY_PADDING_MS = 4n * 60n * 60n * 1000n;
-
-/**
- * The maker's deadline to settle its CKB invoice: the earlier of its invoice's
- * expiry and the incoming payment's lock. After that its node releases the held
- * payment back to the trader (v0.10.1 source: channel.rs, hold_expire_at).
- */
-export function makerDeadlineMs(t: { incomingTlcExpiryMs: bigint; makerInvoiceExpiresAtMs: bigint }): bigint {
-  return t.incomingTlcExpiryMs < t.makerInvoiceExpiresAtMs ? t.incomingTlcExpiryMs : t.makerInvoiceExpiresAtMs;
-}
-
-/**
- * Step 6, before the maker pays out (the docs' Cross-Chain Hub "Expiry
- * Cascade": cap the outgoing expiry at half the time left on the incoming side).
- * Returns the tlc_expiry_limit for the maker's payment. Otherwise the trader
- * could wait until the maker can no longer settle, then still settle the cWBTC.
- */
-export function outgoingLockLimit(t: { makerDeadlineMs: bigint; outgoingFinalExpiryDeltaMs: bigint; nowMs: bigint }): {
-  limitMs: bigint;
-  problems: string[];
-} {
-  const remaining = t.makerDeadlineMs - t.nowMs;
-  const limitMs = remaining / 2n;
-  const needed = t.outgoingFinalExpiryDeltaMs + PRIVACY_PADDING_MS;
-  const fifteenDays = 15n * 24n * 60n * 60n * 1000n;
-  // The docs give the TLC expiry as a u64 without a unit. Our probes show
-  // millisecond timestamps; refuse anything that doesn't look like one.
-  if (remaining <= 0n) return { limitMs, problems: ["the maker's deadline has already passed"] };
-  if (remaining > fifteenDays) return { limitMs, problems: [`deadline ${t.makerDeadlineMs} doesn't look like a millisecond timestamp`] };
-  if (limitMs < needed)
-    return { limitMs, problems: [`half the maker's remaining time is ${minutes(limitMs)}, but the outgoing payment needs ${minutes(needed)}`] };
-  return { limitMs, problems: [] };
-}
-
-/**
- * Step 6, right after the maker pays: checks the real outgoing lock, read from
- * the channel. It must end within half the time the maker has left to settle.
- */
-export function checkExpiryOrder(t: { makerDeadlineMs: bigint; outgoingTlcExpiryMs: bigint; nowMs: bigint }): string[] {
-  const remaining = t.makerDeadlineMs - t.nowMs;
-  const outgoing = t.outgoingTlcExpiryMs - t.nowMs;
-  if (remaining <= 0n) return ["the maker's deadline has already passed"];
-  if (2n * outgoing > remaining)
-    return [`the outgoing payment is locked for ${minutes(outgoing)}, more than half of the maker's remaining ${minutes(remaining)}`];
-  return [];
-}
-
 // ---------------------------------------------------------------- helpers
 
 /** Throws with every problem listed, or does nothing if there are none. */
 export function assertNoProblems(what: string, problems: string[]): void {
   if (problems.length > 0) throw new Error(`${what} failed:\n  - ${problems.join("\n  - ")}`);
-}
-
-function strip0x(hex: string): string {
-  return hex.startsWith("0x") ? hex.slice(2) : hex;
-}
-
-function sameHex(a: string, b: string): boolean {
-  return strip0x(a).toLowerCase() === strip0x(b).toLowerCase();
-}
-
-function minutes(ms: bigint): string {
-  return `${Number(ms) / 60_000} min`;
 }
