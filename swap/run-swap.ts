@@ -23,7 +23,7 @@ import { MAKER_MAX_TRADER_FINAL_MS, MINUTE } from "./timing.ts";
 import { checkAndPayCkbInvoice, createCwbtcInvoice, settleCwbtcInvoice } from "./trader.ts";
 
 const CKB_AMOUNT = 10n * UNIT; // the trader pays 10 CKB...
-const CWBTC_AMOUNT = UNIT / 10n; // ...for 0.1 cWBTC. Placeholder rate until O4 (price source).
+const CWBTC_AMOUNT = UNIT / 10n; // ...for 0.1 cWBTC. A fixed demo rate; the swap service will price from Binance (D17).
 
 // ------------------------------------------------------------ output
 

@@ -104,14 +104,62 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
 - **Sources:** https://biomejs.dev/guides/getting-started/
 - **Decided:** 2026-12-10, by Felix, during P0-4.
 
+### D16. Swap service storage: an append-only log file (resolves O3)
+- **Why the service needs its own record:**
+  - Fiber's Invoice RPC has `new_invoice`, `parse_invoice`, `get_invoice`, `cancel_invoice` and `settle_invoice`, but no way to list invoices.
+  - A swap that stops before the maker pays out leaves only the maker's invoice, which can only be found by its hash `H`. Without our record, nobody cancels it, and the trader's CKB stays held until the node releases it, about 14 h later.
+  - The maker's own money doesn't depend on this record: once the maker has paid out, `list_payments` finds the swap on its node (documented; not yet called by our code).
+  - The record also keeps the agreed quote, and the swap status for the trader app and for P0-7.
+- **Why a log file rather than SQLite:** fewer moving parts: plain files, about 40 lines of our own code, no Node upgrade. Node's built-in `node:sqlite` is a release candidate only from Node 24.15; we run 24.10, where it's still experimental. The trade-off: we own the crash-safety rules below, and lookups read the rebuilt in-memory state instead of running queries.
+- **Rules:**
+  1. One JSON object per line, ending in a newline. Only the swap service writes, using synchronous calls, so lines from different swaps never interleave.
+  2. Save before acting. An action's line is on disk before the node is asked to do it; "swap started", with `H`, is written before the maker's invoice is created. A crash can then leave a logged swap with no invoice, but never an invoice we can't find.
+  3. Every line is written with `appendFileSync(path, line, { flush: true })`, which flushes the file to disk before closing it. Measured on this Mac with Node 24.10: about 3.6 ms per line, against 0.03 ms without `flush`.
+  4. On start, the service reads the file from the top, rebuilds every swap, and runs each unfinished one through `recoveryAction` (D14). A cut-off last line (no newline, or not valid JSON) is dropped: by rule 2, its action never happened. A bad line anywhere else means the file is damaged, so the service stops with an alert instead of guessing.
+  5. Lines are never edited or deleted. The log never contains the secret `P` or any key.
+- **Limits:**
+  - A written line survives the service crashing. On Linux, the flush also covers a power cut. On macOS the drive can still lose cached data in a power cut (`man 2 fsync`); a full flush needs `F_FULLFSYNC`, which Node doesn't expose. SQLite has the same default on macOS (`PRAGMA fullfsync` is off).
+  - The file only grows. Copying unfinished swaps into a fresh file is known debt, not needed at hackathon scale.
+- **Sources:**
+  - https://www.fiber.world/docs/api-reference/payments/invoice
+  - https://www.fiber.world/docs/api-reference/payments/payment (`list_payments`)
+  - https://nodejs.org/docs/latest-v24.x/api/fs.html (`appendFileSync`, `flush`)
+  - https://nodejs.org/docs/latest-v24.x/api/sqlite.html (stability)
+  - https://www.sqlite.org/pragma.html (`synchronous`, `fullfsync`)
+- **Decided:** 2026-12-11, by Felix, during P0-5.
+
+### D17. Price source: Binance's public market data (resolves O4)
+- **What:** `GET https://data-api.binance.vision/api/v3/ticker/price?symbols=["BTCUSDT","CKBUSDT"]`, with no API key. Binance's docs name `data-api.binance.vision` as the host for market data only.
+- **How a price is made:**
+  - cWBTC is priced as BTC, because it's Testnet's stand-in for BTC.
+  - CKB per BTC = BTCUSDT ÷ CKBUSDT. Binance's direct CKBBTC pair returned a price of 0 when checked, so it isn't used.
+- **Why Binance:**
+  - No key, live prices (the docs give the data source as "Memory"), and both prices in one request that costs 4 of the 6,000 weight units each IP gets per minute.
+  - CoinGecko averages many exchanges, but without a key its limit is per IP and shared with everyone on that IP; its free Demo key needs an account.
+  - OKX doesn't list CKB-USDT. A fixed rate makes quotes meaningless: the P0-3 placeholder is 100 CKB per BTC, while the market was about 31,000.
+- **Rules:**
+  - Fetch on a timer, not per quote: single calls took 2.5 to 3.7 s from this machine.
+  - Quote only from a recent price. If the price is too old or the last fetch failed, refuse to quote; never fall back to a fixed rate.
+  - Back off after HTTP 429, as Binance's docs require.
+  - The refresh interval, maximum price age, spread and quote expiry are P0-6 settings.
+- **Trade-offs:**
+  - One exchange's price, not an average.
+  - A quote fixes the rate, but the trader can wait about 4 h after the maker pays before settling (D4). On Testnet nothing of value is at risk; on Mainnet the spread would have to cover that move.
+  - The request carries nothing about users or swaps.
+- **Sources:**
+  - https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md ("Symbol price ticker", "LIMITS", market data only)
+  - Binance's live `exchangeInfo` (`REQUEST_WEIGHT` 6,000 per minute)
+  - https://docs.coingecko.com/docs/errors-and-rate-limits
+- **Decided:** 2026-12-11, by Felix, during P0-5.
+
 ## Open decisions
 
 | # | Decision | Options | Notes |
 |---|---|---|---|
 | ~~O1~~ | ~~Swap service language~~ | Decided: TypeScript (D11) | |
 | O2 | Web app framework and build tool | Vite, Next.js, Webpack 5 or similar | Must serve the cross-origin isolation headers that fiber-js needs |
-| O3 | Swap service storage | Not decided | Must survive restarts mid-swap |
-| O4 | Price source for quotes | Not decided | |
+| ~~O3~~ | ~~Swap service storage~~ | Decided: append-only log file (D16) | |
+| ~~O4~~ | ~~Price source for quotes~~ | Decided: Binance's public market data (D17) | |
 | O5 | How browser traders reach the maker | Our own `/wss/` endpoint, or multi-hop through a public node | See [ARCHITECTURE.md](ARCHITECTURE.md) open question 1 |
 | O6 | `store_sync_writes` on the maker node | On or off | On protects recent channel writes after a crash, but lowers throughput |
 | O7 | Email sign-in (proposal) | Not decided; needs research | Goal: easier onboarding for users without a wallet. Not covered by the Fiber or Nervos docs. Constraint: users must keep control of their keys, or Oppalix becomes custodial. The documented no-seed-phrase options are passkeys and passwords ([fiber-pay](https://www.fiber.world/docs/build/community-sdk/fiber-pay), community-maintained; v0.3.1 declares Fiber JS 0.9.x) |

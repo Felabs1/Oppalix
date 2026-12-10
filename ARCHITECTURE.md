@@ -36,10 +36,10 @@
 
 | Module | Job |
 |---|---|
-| Quote engine | Prices a requested swap and returns a quote with an expiry time |
+| Quote engine | Prices a requested swap from Binance's BTC and CKB prices (D17) and returns a quote with an expiry time |
 | Swap state machine | Runs each swap step by step, records every step, and is safe to retry after a crash or timeout |
 | Fiber RPC client | Calls the maker node's JSON-RPC |
-| Store | Keeps quotes and swap state |
+| Store | Keeps quotes and swap state in an append-only log file: each action is written before it happens, and the file is replayed on start (D16) |
 | HTTP API | Lets the trader app ask for quotes and follow swap status |
 
 It will be written in TypeScript (decision D11). The swap protocol already exists as a script, and the service will reuse its modules:
@@ -166,7 +166,7 @@ What this means if a swap fails:
 
 1. **Browser access to the maker node.** Browser traders need a `/ws/` or `/wss/` address for our maker node. Update 2026-12-10: our `fnn` already listens for WebSocket on its P2P port (`/tcp/8228/ws`, from the startup log), which is enough for local development over `/ws/`. HTTPS pages need `/wss/`, which means TLS in front of that port. The docs show public nodes on `tcp/443/wss` but don't explain how to set that up. The fallback is for the browser node to connect to a public Testnet node (bottle or bracer) and reach the maker through multi-hop routing.
 2. **Hold invoices in fiber-js.** The docs show `settleInvoice` in fiber-js, but they also warn that if the SDK's pinned invoice type requires a preimage, you should use the native JSON-RPC hold-invoice request. This needs checking in fiber-js v0.10.1.
-3. **Swap service API format and storage.** Not decided yet.
+3. **Swap service API format.** Not decided yet (P0-6). Storage is decided: an append-only log file (D16).
 4. **Email sign-in without custody.** Email sign-in must not give Oppalix control of users' keys; otherwise Oppalix becomes the custodial exchange it's meant to replace. Who holds the key behind an email login, and how the user recovers it, needs research outside the docs.
 5. **Public or private trader channels.** We open channels with `public: true`, as the docs' walkthroughs do. That announces each channel to the Testnet network. For real users, a private channel would reveal less about the trader. The docs only describe private channels together with trampoline routing or the Hosted LSP, not direct payments between two peers. This needs testing before we rely on it.
 
@@ -180,9 +180,10 @@ What this means if a swap fails:
 - cWBTC, whitelist, reserves: https://www.fiber.world/docs/quick-start/transfer-stablecoin
 - Channel RPC (`max_tlc_number_in_flight`): https://www.fiber.world/docs/api-reference/channels/channel
 - Cross-Chain Hub (swap order, Expiry Cascade, Preimage Verification): https://www.fiber.world/docs/res/cross-chain-htlc
-- Payment RPC (`send_payment`: `final_tlc_expiry_delta`, `tlc_expiry_limit`; `get_payment`): https://www.fiber.world/docs/api-reference/payments/payment
-- Invoice RPC (`new_invoice`, `parse_invoice`, `hash_algorithm`): https://www.fiber.world/docs/api-reference/payments/invoice
+- Payment RPC (`send_payment`: `final_tlc_expiry_delta`, `tlc_expiry_limit`; `get_payment`; `list_payments`): https://www.fiber.world/docs/api-reference/payments/payment
+- Invoice RPC (`new_invoice`, `parse_invoice`, `hash_algorithm`; no way to list invoices): https://www.fiber.world/docs/api-reference/payments/invoice
 - Payment Lifecycle (`Failed` means no unresolved TLC): https://www.fiber.world/docs/concept/payments/payment-lifecycle
+- Outside Fiber, for storage and prices (D16, D17): Node's [file system](https://nodejs.org/docs/latest-v24.x/api/fs.html) and [SQLite](https://nodejs.org/docs/latest-v24.x/api/sqlite.html) docs, SQLite's [PRAGMA](https://www.sqlite.org/pragma.html) docs, and Binance's [Spot REST API](https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md)
 - Not in the docs, read from Fiber's source at tag v0.10.1 (`crates/fiber-lib/src/fiber/`):
   - the privacy padding on locks: `graph.rs`, `rand_tlc_expiry_delta`;
   - a received hold no longer expires with its invoice: `network.rs`, `timeout_hold_tlc` and `settle_invoice`;
