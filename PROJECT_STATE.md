@@ -20,6 +20,17 @@
 - Neither node's log shows a warning or error.
 - Files: [scripts/install-fnn.sh](scripts/install-fnn.sh), [scripts/start-node.sh](scripts/start-node.sh), [nodes/maker/config.yml](nodes/maker/config.yml), [nodes/trader/config.yml](nodes/trader/config.yml), [.gitignore](.gitignore).
 
+**P0-2: two channels between the maker and the trader.** Verified 2026-12-10. Both are `ChannelReady` and public.
+
+| Channel | Opened by | Funding | Spendable now | Channel ID | Funding tx (block) |
+|---|---|---|---|---|---|
+| CKB | trader | 1,000 CKB from the trader, plus 100 CKB auto-added by the maker | trader 900 CKB, maker 0 | `0x2e45af24…97756dc2` | `0x0b73ff51…62c2b574` (23335547) |
+| cWBTC | maker | 50 cWBTC from the maker, plus a 185 CKB reserve from each side | maker 50 cWBTC, trader 0 | `0x405123fe…169b2ccf` | `0xce31796e…0cb5b6a7` (23335563) |
+
+- On-chain after opening: maker 99,985 CKB and 50 cWBTC; trader 99,015 CKB and 100 cWBTC. The two funding transactions cost 0.0000188 CKB in fees in total.
+- The maker's total includes a 70 CKB deposit from another Testnet address (lock args `0xf12e0816…`), which arrived in block 23334895 after the faucets. The maker node spent that cell as one input of the cWBTC funding transaction.
+- Each funding transaction logged one `WARN … already in pool` on the maker. The docs don't mention this message. Our reading: the node submitted a transaction the CKB mempool already had. Both transactions were committed and both channels reached `ChannelReady`, so it did no harm.
+
 No swap code yet.
 
 ## Broken
@@ -41,7 +52,7 @@ Nothing known.
 
 ## Next
 
-Task **P0-2** in [TASKS.md](TASKS.md): open a CKB channel (trader → maker) and a cWBTC channel (maker → trader), and confirm both reach Ready.
+Task **P0-3** in [TASKS.md](TASKS.md): the swap script's success path, using two hold invoices with the same payment hash.
 
 ## Hackathon
 

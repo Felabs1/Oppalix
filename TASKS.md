@@ -7,7 +7,8 @@ In priority order. **P0** is needed for a working hackathon demo, **P1** complet
 - [x] **P0-1. Two Testnet Fiber nodes.** Run `fnn` v0.10.1 for a maker and a trader. Fund each with at least 500 Testnet CKB, and fund the maker with cWBTC. Add cWBTC to `ckb.udt_whitelist` on both nodes.
   Docs: [Transfer Stablecoins](https://www.fiber.world/docs/quick-start/transfer-stablecoin), [Docker](https://www.fiber.world/docs/quick-start/run-a-node/docker)
   Done 2026-12-10. Both nodes run natively (decision D5); see README, "How to run".
-- [ ] **P0-2. Open the channels.** A CKB channel funded by the trader (trader → maker) and a cWBTC channel funded by the maker (maker → trader). Confirm both reach Ready.
+- [x] **P0-2. Open the channels.** A CKB channel funded by the trader (trader → maker) and a cWBTC channel funded by the maker (maker → trader). Confirm both reach Ready.
+  Done 2026-12-10: 1,000 CKB and 50 cWBTC, both `ChannelReady`. See README step 6 and PROJECT_STATE.
 - [ ] **P0-3. Swap script, success path.** Run the six-step swap from [ARCHITECTURE.md](ARCHITECTURE.md) using two hold invoices with the same payment hash. Confirm both invoices end `Paid` and the channel balances moved correctly.
   Docs: [Hold Invoice](https://www.fiber.world/docs/concept/payments/hold-invoice)
 - [ ] **P0-4. Swap script, failure paths.** Confirm all funds come back when:

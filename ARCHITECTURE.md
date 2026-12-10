@@ -84,6 +84,8 @@ Fiber's Cross-Chain Hub (CCH) plus an LND node. The docs describe CCH as a proto
 
 - **CKB channel, trader → maker**, funded by the trader. The trader spends CKB through it.
 - **cWBTC channel, maker → trader**, funded by the maker. The trader receives cWBTC through it.
+- **Testnet sizes (P0-2):** the trader funds the CKB channel with 1,000 CKB, which leaves 900 CKB spendable. The maker auto-accepts and adds 100 CKB, exactly its reserve, so its spendable side starts at 0. The maker funds the cWBTC channel with 50 cWBTC, and the trader adds only its 185 CKB reserve.
+- `list_channels` reports `local_balance` with the reserve already taken off. For example, the trader's CKB channel shows 900 CKB, not 1,000.
 - Swaps in the other direction need the opposite balances. Liquidity is directional.
 - **Reserves:** a standard V2 CKB channel reserves 100 CKB per side. A V2 cWBTC channel reserves 185 CKB per side. Neither reserve can be spent off-chain.
 - **cWBTC setup:** cWBTC must be listed in `ckb.udt_whitelist` on **both** nodes. It has 8 decimals, and RPC amounts are raw integer units (`1000000000` = 10 cWBTC).
@@ -95,6 +97,7 @@ Fiber's Cross-Chain Hub (CCH) plus an LND node. The docs describe CCH as a proto
 2. **Hold invoices in fiber-js.** The docs show `settleInvoice` in fiber-js, but they also warn that if the SDK's pinned invoice type requires a preimage, you should use the native JSON-RPC hold-invoice request. This needs checking in fiber-js v0.10.1.
 3. **Swap service API format and storage.** Not decided yet.
 4. **Email sign-in without custody.** Email sign-in must not give Oppalix control of users' keys; otherwise Oppalix becomes the custodial exchange it's meant to replace. Who holds the key behind an email login, and how the user recovers it, needs research outside the docs.
+5. **Public or private trader channels.** We open channels with `public: true`, as the docs' walkthroughs do. That announces each channel to the Testnet network. For real users, a private channel would reveal less about the trader. The docs only describe private channels together with trampoline routing or the Hosted LSP, not direct payments between two peers. This needs testing before we rely on it.
 
 ## Sources
 

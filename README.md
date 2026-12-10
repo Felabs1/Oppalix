@@ -90,6 +90,29 @@ bin/fnn-cli --url http://127.0.0.1:8237 peer connect_peer --address "/ip4/127.0.
 bin/fnn-cli peer list_peers                        # the trader's pubkey should be listed
 ```
 
+### 6. Open the channels
+
+A swap needs two channels, each funded by the side that pays through it. Both commands come from the Fiber docs. This only needs doing once: the channels stay open across restarts, but run step 5's `connect_peer` again after a restart.
+
+**CKB channel, opened by the trader.** This follows [Basic Transfer](https://www.fiber.world/docs/quick-start/basic-transfer). The amount is in shannons: 100000000000 = 1,000 CKB.
+
+```bash
+bin/fnn-cli --url http://127.0.0.1:8237 channel open_channel --pubkey <MAKER_PUBKEY> --funding-amount 100000000000 --public true
+```
+
+**cWBTC channel, opened by the maker.** This follows [Transfer Stablecoins](https://www.fiber.world/docs/quick-start/transfer-stablecoin). The amount is in raw cWBTC units: 5000000000 = 50 cWBTC.
+
+```bash
+bin/fnn-cli channel open_channel --pubkey <TRADER_PUBKEY> --funding-amount 5000000000 --public true --funding-udt-type-script '{"code_hash":"0x25c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb","hash_type":"type","args":"0x9a1086531ed6dc69e0bd44cef5278e03faf3015b31aff60b08fb87663ce8507100000000"}'
+```
+
+Each node accepts the other's request automatically. Then wait until `state.state_name` is `ChannelReady` on both nodes, which took about 1–2 minutes for us:
+
+```bash
+bin/fnn-cli channel list_channels
+bin/fnn-cli --url http://127.0.0.1:8237 channel list_channels
+```
+
 ## Documents
 
 | File | Contents |
