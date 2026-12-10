@@ -1,11 +1,11 @@
 # Architecture
 
-> **Status: early build.** Implemented so far: the two Testnet nodes, their channels, and the swap protocol as a script (`swap/`). The swap service, the web app and Lightning are still planned. The design follows the Fiber v0.10.1 docs; sources are listed at the end.
+> **Status: early build.** Implemented so far: the two Testnet nodes, their channels, the swap protocol as a script, and the swap service with its HTTP API (`swap/`). The web app and Lightning are still planned. The design follows the Fiber v0.10.1 docs; sources are listed at the end.
 
 ## Overview
 
 ```
-+--------------------------+    HTTP API (planned)    +--------------------------+
++--------------------------+    JSON over HTTP        +--------------------------+
 |  Trader web app          | -----------------------> |  Swap service            |
 |  - CKB wallet (CCC)      |                          |  - quote engine          |
 |  - Fiber node in the     |                          |  - swap state machine    |
@@ -37,30 +37,48 @@
 | Module | Job |
 |---|---|
 | Quote engine | Prices a requested swap from Binance's BTC and CKB prices (D17) and returns a quote with an expiry time |
-| Swap state machine | Runs each swap step by step, records every step, and is safe to retry after a crash or timeout |
+| Swap state machine | Runs each swap to the end from the maker node's state, logs each action before taking it, and resumes after a crash or error (D18) |
 | Fiber RPC client | Calls the maker node's JSON-RPC |
 | Store | Keeps quotes and swap state in an append-only log file: each action is written before it happens, and the file is replayed on start (D16) |
-| HTTP API | Lets the trader app ask for quotes and follow swap status |
+| HTTP API | Lets the trader app ask for quotes, start swaps and follow their status (D18) |
 
-It will be written in TypeScript (decision D11). The swap protocol already exists as a script, and the service will reuse its modules:
+It's written in TypeScript (D11). The service and the swap script share the same modules, in six folders of 3 to 8 files each:
+
+| Folder | Job |
+|---|---|
+| `swap/cli/` | Commands a person runs: the swap script, `recover`, `status`, the trader client |
+| `swap/service/` | The maker's long-running swap service: HTTP API, swap loops, the log |
+| `swap/pricing/` | Binance prices and quotes |
+| `swap/protocol/` | The swap's steps for each side, and the rules both follow |
+| `swap/fiber/` | Talking to a Fiber node |
+| `swap/units/` | cWBTC's script and units, formatting, RPC hex |
 
 | File | Layer | Job |
 |---|---|---|
-| `swap/run-swap.ts` | Entry point | Runs one full swap between the local nodes by calling the trader's and the maker's steps in order, and prints them. `STOP_AFTER=4…7` stops it after that step, like a crash |
-| `swap/recover.ts` | Entry point | The maker's routine after a crash: reads its node, then settles, cancels or waits |
-| `swap/status.ts` | Entry point | One line showing where a swap stands on both nodes; read-only |
-| `swap/maker.ts` | Role | The maker's steps 3, 4, 6 and 8, each returning what it learned. The swap service (P0-6) builds on these |
-| `swap/trader.ts` | Role | The trader's steps 2, 5 and 7. The browser app will do them through fiber-js |
-| `swap/fiber.ts` | Data access | The two nodes; invoice and payment queries ("not found" becomes `null`); settle, cancel and the waits |
-| `swap/channels.ts` | Data access | Channel queries: the CKB/cWBTC channel pair, finding a swap's TLC |
-| `swap/rpc.ts` | Transport | JSON-RPC client. Throws on every error, so a failed call never looks like an empty result |
-| `swap/checks.ts` | Logic | What each side checks before acting: the other side's invoice, the learned secret |
-| `swap/timing.ts` | Logic | Lock times: our settings (D13), the maker's deadline, the half-time cap |
-| `swap/recovery.ts` | Logic | What the maker does after a crash (`recoveryAction`) |
-| `swap/asset.ts`, `format.ts`, `hex.ts` | Logic | cWBTC's script and 8-decimal units; amounts and minutes for people; RPC hex |
-| `swap/*.test.ts` | Tests | One file per logic module, with real `parse_invoice` output as fixtures |
+| `swap/cli/run-swap.ts` | Entry point | Runs one full swap between the local nodes by calling the trader's and the maker's steps in order, and prints them. `STOP_AFTER=4…7` stops it after that step, like a crash |
+| `swap/cli/recover.ts` | Entry point | The maker's routine after a crash: reads its node, then settles, cancels or waits |
+| `swap/cli/status.ts` | Entry point | One line showing where a swap stands on both nodes; read-only |
+| `swap/cli/trade.ts` | Entry point | `npm run trade`: a trader's whole swap through the API with the local trader node, as the browser app will do it |
+| `swap/service/server.ts` | Entry point | `npm run service`: the HTTP API on `127.0.0.1:8300`. Checks each request's shape, maps refusals to HTTP codes |
+| `swap/service/service.ts` | Service | What the API asks for: quotes, starting a swap (steps 3 and 4, one at a time), swap status; resumes unfinished swaps on start |
+| `swap/service/runner.ts` | Service | One loop per swap: reads the maker's node, asks `nextStep`, and pays out, settles, cancels or finishes |
+| `swap/service/journal.ts` | Service | The in-memory ledger of quotes and swaps, rebuilt from the log on start; every change is logged before it's applied |
+| `swap/service/store.ts` | Data access | The append-only log file: flushed appends, and loading that drops a cut-off last line (D16) |
+| `swap/service/lifecycle.ts` | Logic | The log's line types, replaying them into swaps, and `nextStep`: D14's rules plus the service's (D18) |
+| `swap/pricing/price.ts` | Data access | Binance prices on a 10 s timer; refuses to price from a stale or failed fetch (D17) |
+| `swap/pricing/quote.ts` | Logic | Pricing in exact integers: whole cWBTC units, CKB rounded up to the shannon, the spread, quote expiry |
+| `swap/protocol/maker.ts` | Role | The maker's steps 3, 4, 6 (`planPayout`, then `sendPayout`) and 8, each returning what it learned |
+| `swap/protocol/trader.ts` | Role | The trader's steps 2, 5 and 7. The browser app will do them through fiber-js |
+| `swap/protocol/checks.ts` | Logic | What each side checks before acting: the other side's invoice, the learned secret |
+| `swap/protocol/timing.ts` | Logic | Lock times: our settings (D13), the maker's deadline, the half-time cap |
+| `swap/protocol/recovery.ts` | Logic | What the maker does after a crash (`recoveryAction`) |
+| `swap/fiber/fiber.ts` | Data access | The two nodes; invoice and payment queries ("not found" becomes `null`); settle, cancel and the waits |
+| `swap/fiber/channels.ts` | Data access | Channel queries: the CKB/cWBTC channel pair, finding a swap's TLC, whether an outgoing TLC is still pending |
+| `swap/fiber/rpc.ts` | Transport | JSON-RPC client. Throws on every error, so a failed call never looks like an empty result |
+| `swap/units/asset.ts`, `format.ts`, `hex.ts` | Logic | cWBTC's script and 8-decimal units; amounts and minutes for people; RPC hex |
+| `*.test.ts` | Tests | Next to the module they test, one per logic module, with real `parse_invoice` output as fixtures |
 
-Imports flow one way: entry points → roles → data access → transport, and every layer may use the logic modules. The logic modules never call a node, so they're tested without one.
+Imports flow one way: entry points → service → roles → data access → transport, and every layer may use the logic modules. Between folders, the one import that points back is `fiber/` using `protocol/`'s invoice and payment types and `heldTlcDirection`, which are logic. The logic modules never call a node, so they're tested without one.
 
 ### 3. Trader app
 - A web app that connects a CKB wallet through CCC (for example JoyID).
@@ -79,15 +97,15 @@ Fiber's Cross-Chain Hub (CCH) plus an LND node. The docs describe CCH as a proto
 
 | From → To | Channel | Notes |
 |---|---|---|
-| Trader app → Swap service | HTTP (planned, format not decided) | Quote requests and swap status |
-| Swap service → Maker node | Fiber JSON-RPC on `127.0.0.1:8227` | Uses `new_invoice`, `send_payment`, `get_payment`, `get_invoice`, `parse_invoice`, `settle_invoice`, `cancel_invoice`, `list_channels`. Never expose this without auth: the docs warn that an open RPC lets callers control the node. Biscuit auth is required if it ever has to be exposed. |
+| Trader app → Swap service | JSON over HTTP on `127.0.0.1:8300` (D18) | Quotes, starting a swap, swap status. Localhost only for now: browser traders will need it behind TLS, with auth, rate limits and CORS (P1-1) |
+| Swap service → Maker node | Fiber JSON-RPC on `127.0.0.1:8227` | Uses `node_info`, `new_invoice`, `send_payment`, `get_payment`, `get_invoice`, `parse_invoice`, `settle_invoice`, `cancel_invoice`, `list_channels`. Never expose this without auth: the docs warn that an open RPC lets callers control the node. Biscuit auth is required if it ever has to be exposed. |
 | Browser Fiber node ↔ Maker node | Fiber P2P | Browser nodes can only dial `/ws/` or `/wss/` peers, and must use `/wss/` on HTTPS pages. See the open questions below. |
 | Wallet ↔ Browser Fiber node | External funding | `openChannelWithExternalFunding` returns an unsigned funding transaction. The wallet signs only its own inputs, then `submitSignedFundingTx` sends it back. The transaction structure must not be changed. |
 | Fiber nodes ↔ CKB | On-chain transactions | Channel open and close only |
 
 ## Swap flow (example: trader sells CKB, buys cWBTC)
 
-This order follows the docs' Cross-Chain Hub, which does the same job as our maker: it receives one payment, pays out another on the same hash, and learns the secret from it. The trader's invoice comes first, so the maker can check it before the trader locks any funds. Implemented in `swap/run-swap.ts`.
+This order follows the docs' Cross-Chain Hub, which does the same job as our maker: it receives one payment, pays out another on the same hash, and learns the secret from it. The trader's invoice comes first, so the maker can check it before the trader locks any funds. Implemented in `swap/cli/run-swap.ts`.
 
 | # | Who | Step | RPC |
 |---|---|---|---|
@@ -126,6 +144,30 @@ Cancelling after `Failed` is safe because the docs define `Failed` as "no unreso
 | D | A check fails before anyone settles | `run-swap.ts` cancels both invoices (P0-3 run 2) |
 
 **Offline nodes.** A node only releases held payments while it runs. If the receiver of a held payment is offline when the lock is 160 min from ending, the payer's node force-closes the channel on-chain (v0.10.1 source, `force_close_expiring_offered_tlcs`). For a browser trader who closes the tab mid-swap, that means the maker force-closes the trader's cWBTC channel about 4 h later.
+
+### The swap service (P0-6)
+
+`npm run service` runs the maker's side of every swap; `npm run trade` is a trader using it. The trader asks for a quote, creates its cWBTC invoice, and starts the swap with it. The service checks that invoice and returns the maker's CKB invoice (steps 3 and 4). From there, one loop per swap reads the maker's node every 250 ms and takes the next step:
+
+| Maker's node shows | Service does |
+|---|---|
+| Invoice `Open`, inside the 60 s payment window | Waits |
+| Invoice `Open`, window over | Cancels, so it can't be paid later |
+| Invoice `Received`, nothing sent, inside the window | Checks the time left, logs `paying_out`, pays the trader's invoice (step 6) |
+| Invoice `Received`, nothing sent, window over | Cancels: the trader's CKB goes back |
+| `paying_out` logged, but no payment on the node | Alert, for a person: never pay twice |
+| Anything after the payout | D14's rules: wait, settle after checking `sha256(P) == H`, or cancel |
+
+Every action is logged (D16) before it's taken. On start, the service replays the log and restarts the loop for every unfinished swap, so a crash at any point resumes from the node's state.
+
+| Live run on Testnet, 2026-12-11 | Result |
+|---|---|
+| Success, up to 10 CKB at Binance's price | 9.92306485 CKB for 32 cWBTC units in 1.1 s, balances exactly as quoted |
+| Quote used after 31 s / below 1 CKB / no channels with that pubkey / unknown hash | 410 / 400 / 409 / 404 |
+| The trader never pays | Cancelled when the 60 s window ended |
+| Service stopped after creating its invoice, then restarted | Resumed the swap; the trader paid 25 s in, and it completed |
+| Service stopped after paying out; the trader settled while it was down | On restart it saw `Success`, checked `P`, settled; completed |
+| `send_payment` repeated on a completed hash | Refused by the node (`Payment session already exists`); nothing moved |
 
 ### The hash must be SHA-256 on both invoices
 
@@ -166,7 +208,7 @@ What this means if a swap fails:
 
 1. **Browser access to the maker node.** Browser traders need a `/ws/` or `/wss/` address for our maker node. Update 2026-12-10: our `fnn` already listens for WebSocket on its P2P port (`/tcp/8228/ws`, from the startup log), which is enough for local development over `/ws/`. HTTPS pages need `/wss/`, which means TLS in front of that port. The docs show public nodes on `tcp/443/wss` but don't explain how to set that up. The fallback is for the browser node to connect to a public Testnet node (bottle or bracer) and reach the maker through multi-hop routing.
 2. **Hold invoices in fiber-js.** The docs show `settleInvoice` in fiber-js, but they also warn that if the SDK's pinned invoice type requires a preimage, you should use the native JSON-RPC hold-invoice request. This needs checking in fiber-js v0.10.1.
-3. **Swap service API format.** Not decided yet (P0-6). Storage is decided: an append-only log file (D16).
+3. ~~**Swap service API format.**~~ Decided: JSON over HTTP on localhost (D18), with an append-only log file for storage (D16). What exposing it to browsers needs (TLS, auth, rate limits, CORS) is part of P1-1.
 4. **Email sign-in without custody.** Email sign-in must not give Oppalix control of users' keys; otherwise Oppalix becomes the custodial exchange it's meant to replace. Who holds the key behind an email login, and how the user recovers it, needs research outside the docs.
 5. **Public or private trader channels.** We open channels with `public: true`, as the docs' walkthroughs do. That announces each channel to the Testnet network. For real users, a private channel would reveal less about the trader. The docs only describe private channels together with trampoline routing or the Hosted LSP, not direct payments between two peers. This needs testing before we rely on it.
 
@@ -183,7 +225,8 @@ What this means if a swap fails:
 - Payment RPC (`send_payment`: `final_tlc_expiry_delta`, `tlc_expiry_limit`; `get_payment`; `list_payments`): https://www.fiber.world/docs/api-reference/payments/payment
 - Invoice RPC (`new_invoice`, `parse_invoice`, `hash_algorithm`; no way to list invoices): https://www.fiber.world/docs/api-reference/payments/invoice
 - Payment Lifecycle (`Failed` means no unresolved TLC): https://www.fiber.world/docs/concept/payments/payment-lifecycle
-- Outside Fiber, for storage and prices (D16, D17): Node's [file system](https://nodejs.org/docs/latest-v24.x/api/fs.html) and [SQLite](https://nodejs.org/docs/latest-v24.x/api/sqlite.html) docs, SQLite's [PRAGMA](https://www.sqlite.org/pragma.html) docs, and Binance's [Spot REST API](https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md)
+- Invoice creation isn't idempotent (fiber-checkout, community SDK): https://www.fiber.world/docs/build/community-sdk/fiber-checkout
+- Outside Fiber, for storage, prices and the API (D16, D17, D18): Node's [file system](https://nodejs.org/docs/latest-v24.x/api/fs.html), [HTTP](https://nodejs.org/docs/latest-v24.x/api/http.html) and [SQLite](https://nodejs.org/docs/latest-v24.x/api/sqlite.html) docs, SQLite's [PRAGMA](https://www.sqlite.org/pragma.html) docs, and Binance's [Spot REST API](https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md)
 - Not in the docs, read from Fiber's source at tag v0.10.1 (`crates/fiber-lib/src/fiber/`):
   - the privacy padding on locks: `graph.rs`, `rand_tlc_expiry_delta`;
   - a received hold no longer expires with its invoice: `network.rs`, `timeout_hold_tlc` and `settle_invoice`;

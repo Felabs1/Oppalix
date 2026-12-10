@@ -21,7 +21,8 @@ In priority order. **P0** is needed for a working hackathon demo, **P1** complet
   Docs: [Hold Invoice](https://www.fiber.world/docs/concept/payments/hold-invoice), [Payment Lifecycle](https://www.fiber.world/docs/concept/payments/payment-lifecycle), [Cross-Chain Hub](https://www.fiber.world/docs/res/cross-chain-htlc)
 - [x] **P0-5. Resolve open decisions O3 and O4** in [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md): storage and price source. (O1, the service language, is decided: TypeScript, D11.)
   Done 2026-12-11: an append-only log file (D16) and Binance's public market data (D17).
-- [ ] **P0-6. Swap service.** Build the quote engine with quote expiry, the swap state machine with safe retries, storage, and the HTTP API.
+- [x] **P0-6. Swap service.** Build the quote engine with quote expiry, the swap state machine with safe retries, storage, and the HTTP API.
+  Done 2026-12-11: `npm run service` and `npm run trade` (D18). Success, expiry, no-payment and two restart runs verified on Testnet; see PROJECT_STATE.
 - [ ] **P0-7. Measure.** Run repeated swaps up to the in-flight limit. Record swaps per second, median and p95 swap time, and failure reasons.
 
 ## P1: product and submission

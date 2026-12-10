@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CWBTC, encodeScript } from "./asset.ts";
+import { CWBTC, encodeScript } from "../units/asset.ts";
 import { checkInvoice, checkPreimage, type Invoice, type InvoiceExpectations, newSecret, sha256Hex } from "./checks.ts";
 import { MAKER_MAX_TRADER_FINAL_MS } from "./timing.ts";
 

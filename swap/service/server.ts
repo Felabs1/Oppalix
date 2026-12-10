@@ -1,0 +1,89 @@
+// The swap service's HTTP API (P0-6), on Node's built-in http module.
+//
+// Usage: npm run service
+// Listens on 127.0.0.1:8300 only, like the node's RPC (D8). The maker's node must be running.
+//
+//   POST /quotes             { traderPubkey, maxCkb }      -> a quote, with the maker's pubkey
+//   POST /swaps              { quoteId, traderInvoice }    -> paymentHash, makerInvoice, payByMs
+//   GET  /swaps/<paymentHash>                              -> where the swap stands
+//
+// Amounts are whole base units written as decimal strings ("1000000000" = 10 CKB).
+// Errors come back as { error } with 400, 404, 409, 410 or 503 (see service.ts).
+
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { requestQuote, ServiceError, startService, startSwap, swapStatus } from "./service.ts";
+
+const HOST = "127.0.0.1";
+const PORT = Number(process.env.PORT ?? 8300);
+const MAX_BODY_BYTES = 16 * 1024;
+const STATUS = { bad_request: 400, not_found: 404, conflict: 409, gone: 410, unavailable: 503 } as const;
+const PUBKEY = /^0[23][0-9a-f]{64}$/; // a compressed public key, as node_info shows it
+const HASH = /^0x[0-9a-f]{64}$/;
+
+function send(res: ServerResponse, status: number, body: unknown): void {
+  res.writeHead(status, { "content-type": "application/json" });
+  res.end(JSON.stringify(body, (_key, value: unknown) => (typeof value === "bigint" ? value.toString() : value)));
+}
+
+const badRequest = (text: string): ServiceError => new ServiceError("bad_request", text);
+
+async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req as AsyncIterable<Buffer>) {
+    size += chunk.length;
+    if (size > MAX_BODY_BYTES) throw badRequest("the request body is too large");
+    chunks.push(chunk);
+  }
+  let body: unknown;
+  try {
+    body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } catch {
+    throw badRequest("the request body isn't JSON");
+  }
+  if (typeof body !== "object" || body === null || Array.isArray(body))
+    throw badRequest("the body must be a JSON object");
+  return body as Record<string, unknown>;
+}
+
+function field(body: Record<string, unknown>, key: string, pattern: RegExp, expected: string): string {
+  const value = body[key];
+  if (typeof value !== "string" || !pattern.test(value)) throw badRequest(`${key} must be ${expected}`);
+  return value;
+}
+
+async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const path = new URL(req.url ?? "/", "http://localhost").pathname;
+  if (req.method === "POST" && path === "/quotes") {
+    const body = await readJson(req);
+    const traderPubkey = field(body, "traderPubkey", PUBKEY, "a node pubkey (66 hex characters)");
+    const maxCkb = BigInt(field(body, "maxCkb", /^\d{1,20}$/, "a whole number of shannons, as a string"));
+    return send(res, 200, await requestQuote(traderPubkey, maxCkb));
+  }
+  if (req.method === "POST" && path === "/swaps") {
+    const body = await readJson(req);
+    const quoteId = field(body, "quoteId", /^[0-9a-f-]{36}$/, "a quote id");
+    const traderInvoice = field(body, "traderInvoice", /^fibt[0-9a-z]{20,}$/, "a Testnet invoice address (fibt…)");
+    return send(res, 200, await startSwap(quoteId, traderInvoice));
+  }
+  const hash = path.startsWith("/swaps/") ? path.slice("/swaps/".length) : "";
+  if (req.method === "GET" && HASH.test(hash)) return send(res, 200, swapStatus(hash));
+  send(res, 404, { error: "no such endpoint" });
+}
+
+// Node's docs: set a request timeout when no proxy sits in front. As an option it also caps the headers timeout.
+const server = createServer({ requestTimeout: 30_000 }, (req, res) => {
+  route(req, res).catch((err: unknown) => {
+    if (err instanceof ServiceError) return send(res, STATUS[err.code], { error: err.message });
+    console.error(`[${new Date().toISOString()}] ${req.method} ${req.url}: ${String(err)}`);
+    send(res, 500, { error: "internal error; see the service's output" });
+  });
+});
+
+const started = await startService();
+server.listen(PORT, HOST, () => {
+  const dropped = started.droppedLastLine ? " | dropped a cut-off last line" : "";
+  console.log(
+    `Swap service on http://${HOST}:${PORT} | ${started.swaps} swaps in the log, ${started.resumed} resumed${dropped}`,
+  );
+});

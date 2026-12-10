@@ -5,10 +5,10 @@
 // The browser app will run these steps through fiber-js instead of this RPC
 // client. What carries over as is: the checks (checks.ts) and settings (timing.ts).
 
-import { CWBTC, TESTNET_CURRENCY } from "./asset.ts";
-import { assertNoProblems, checkInvoice, type Invoice } from "./checks.ts";
-import { type InvoiceResult, settleInvoice, trader } from "./fiber.ts";
-import { toHex } from "./hex.ts";
+import { type InvoiceResult, parseInvoice, settleInvoice, trader } from "../fiber/fiber.ts";
+import { CWBTC, TESTNET_CURRENCY } from "../units/asset.ts";
+import { toHex } from "../units/hex.ts";
+import { assertNoProblems, checkInvoice } from "./checks.ts";
 import {
   MAKER_FINAL_EXPIRY_MS,
   MINUTE,
@@ -43,7 +43,7 @@ export async function checkAndPayCkbInvoice(
   address: string,
   agreed: { amount: bigint; paymentHash: string; makerPubkey: string },
 ): Promise<void> {
-  const seen = (await trader.call<{ invoice: Invoice }>("parse_invoice", { invoice: address })).invoice;
+  const seen = await parseInvoice(trader, address);
   assertNoProblems(
     "trader's check of the maker's invoice",
     checkInvoice(seen, {

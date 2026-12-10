@@ -2,7 +2,8 @@
 // (a crash, a restart, or STOP_AFTER in run-swap.ts).
 //
 // Usage: npm run recover -- <payment hash H> [--watch]
-// Run it only when no swap process is still working on H.
+// Run it only when nothing else is working on H: not run-swap, and not the swap
+// service, which recovers its own swaps when it starts (service.ts).
 //
 // It reads three things from the maker's node, asks recoveryAction
 // (recovery.ts) what to do, and does it:
@@ -15,10 +16,18 @@
 // - done / alert: nothing to do, or a state that needs a person.
 // It never prints P.
 
-import { listChannels } from "./channels.ts";
-import { cancelInvoice, describePayment, getInvoiceStatus, getPayment, maker, readHashArgs, sleep } from "./fiber.ts";
-import { settleWithLearnedSecret } from "./maker.ts";
-import { heldTlcDirection, type InvoiceStatus, recoveryAction } from "./recovery.ts";
+import { hasOutgoingTlc } from "../fiber/channels.ts";
+import {
+  cancelInvoice,
+  describePayment,
+  getInvoiceStatus,
+  getPayment,
+  maker,
+  readHashArgs,
+  sleep,
+} from "../fiber/fiber.ts";
+import { settleWithLearnedSecret } from "../protocol/maker.ts";
+import { type InvoiceStatus, recoveryAction } from "../protocol/recovery.ts";
 
 const { paymentHash, watch } = readHashArgs("recover");
 const POLL_MS = 30_000;
@@ -33,19 +42,11 @@ async function makerInvoiceStatus(): Promise<InvoiceStatus> {
   return status;
 }
 
-/** Whether one of the maker's channels still holds an outbound TLC with this hash. */
-async function outgoingTlcPending(): Promise<boolean> {
-  const channels = await listChannels(maker);
-  return channels.some((channel) =>
-    channel.pending_tlcs.some((tlc) => tlc.payment_hash === paymentHash && heldTlcDirection(tlc.status) === "out"),
-  );
-}
-
 let lastState = "";
 for (;;) {
   const invoice = await makerInvoiceStatus();
   const payment = await getPayment(maker, paymentHash);
-  const pending = await outgoingTlcPending();
+  const pending = await hasOutgoingTlc(maker, paymentHash);
   const { action, reason } = recoveryAction({
     makerInvoice: invoice,
     makerPayment: payment?.status ?? null,

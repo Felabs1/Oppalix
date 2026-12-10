@@ -1,9 +1,19 @@
 // The maker's side of a swap: steps 3, 4, 6 and 8 of ARCHITECTURE.md, "Swap flow".
 // Each function does one step on the maker's node and returns what it learned;
-// the caller prints it. The swap service (P0-6) and recover.ts call these.
+// the caller prints it. run-swap.ts, recover.ts and the swap service call these.
 
-import { CWBTC, TESTNET_CURRENCY } from "./asset.ts";
-import { findTlc } from "./channels.ts";
+import { findTlc } from "../fiber/channels.ts";
+import {
+  getInvoice,
+  getPayment,
+  type InvoiceResult,
+  maker,
+  parseInvoice,
+  settleInvoice,
+  waitFor,
+} from "../fiber/fiber.ts";
+import { CWBTC, TESTNET_CURRENCY } from "../units/asset.ts";
+import { fromHex, toHex } from "../units/hex.ts";
 import {
   assertNoProblems,
   checkInvoice,
@@ -12,8 +22,6 @@ import {
   type Invoice,
   invoiceExpiresAtMs,
 } from "./checks.ts";
-import { getPayment, type InvoiceResult, maker, settleInvoice, waitFor } from "./fiber.ts";
-import { fromHex, toHex } from "./hex.ts";
 import {
   checkExpiryOrder,
   MAKER_FINAL_EXPIRY_MS,
@@ -29,7 +37,7 @@ export async function checkCwbtcInvoice(
   address: string,
   agreed: { amount: bigint; paymentHash: string; traderPubkey: string },
 ): Promise<Invoice> {
-  const seen = (await maker.call<{ invoice: Invoice }>("parse_invoice", { invoice: address })).invoice;
+  const seen = await parseInvoice(maker, address);
   assertNoProblems(
     "maker's check of the trader's invoice",
     checkInvoice(seen, {
@@ -58,53 +66,66 @@ export function createCkbInvoice(paymentHash: string, amount: bigint): Promise<I
   });
 }
 
-/** What step 6 worked out, as millisecond timestamps (limitMs is a duration). */
-export type PayOutResult = { deadlineMs: bigint; limitMs: bigint; incomingLockMs: bigint; outgoingLockMs: bigint };
+/** Which swap step 6 is for. Everything else is read from the maker's node. */
+export type PayoutSwap = { paymentHash: string; traderInvoice: string; traderPubkey: string };
+
+/** Step 6's numbers, as millisecond timestamps (limitMs and outgoingDeltaMs are durations). */
+export type PayoutPlan = {
+  deadlineMs: bigint;
+  limitMs: bigint;
+  outgoingDeltaMs: bigint;
+  incomingLockMs: bigint;
+  /** Why the maker must not pay out; empty if it may. */
+  problems: string[];
+};
 
 /**
- * Step 6, once the trader's CKB is held: works out the maker's deadline, pays
- * the trader's invoice with its lock capped at half the time left (timing.ts),
- * then reads the real lock from the channel and checks it.
+ * Step 6, first half, once the trader's CKB is held: works out the maker's
+ * deadline from the incoming lock and its own invoice (both read from its
+ * node), and the cap on the outgoing lock: half the time left (timing.ts).
  */
-export async function payCwbtcInvoice(swap: {
-  traderInvoice: string;
-  seenTraderInvoice: Invoice;
-  makerInvoice: Invoice;
-  paymentHash: string;
-  traderPubkey: string;
-}): Promise<PayOutResult> {
+export async function planPayout(swap: PayoutSwap): Promise<PayoutPlan> {
   const incoming = await findTlc(maker, swap.traderPubkey, "CKB", swap.paymentHash);
   if (!incoming) throw new Error("the maker doesn't hold the trader's CKB payment");
-  const makerInvoiceExpiry = invoiceExpiresAtMs(swap.makerInvoice);
-  if (makerInvoiceExpiry === undefined) throw new Error("the maker's own invoice has no expiry");
+  const own = await getInvoice(maker, swap.paymentHash);
+  const ownExpiry = own ? invoiceExpiresAtMs(own.invoice) : undefined;
+  if (ownExpiry === undefined) throw new Error("the maker's own invoice is missing or has no expiry");
   const incomingLockMs = fromHex(incoming.expiry);
-  const deadlineMs = makerDeadlineMs({
-    incomingTlcExpiryMs: incomingLockMs,
-    makerInvoiceExpiresAtMs: makerInvoiceExpiry,
-  });
+  const deadlineMs = makerDeadlineMs({ incomingTlcExpiryMs: incomingLockMs, makerInvoiceExpiresAtMs: ownExpiry });
 
-  const outgoingDelta = finalExpiryDeltaMs(swap.seenTraderInvoice);
+  const outgoingDeltaMs = finalExpiryDeltaMs(await parseInvoice(maker, swap.traderInvoice));
   const { limitMs, problems } = outgoingLockLimit({
     makerDeadlineMs: deadlineMs,
-    outgoingFinalExpiryDeltaMs: outgoingDelta,
+    outgoingFinalExpiryDeltaMs: outgoingDeltaMs,
     nowMs: BigInt(Date.now()),
   });
-  assertNoProblems("maker's time check", problems);
+  return { deadlineMs, limitMs, outgoingDeltaMs, incomingLockMs, problems };
+}
 
+/**
+ * Step 6, second half: pays the trader's invoice with the planned cap, then
+ * reads the real outgoing lock from the channel and checks it ends in time.
+ * The payment can't be taken back, so a failed check is returned, not thrown.
+ */
+export async function sendPayout(
+  swap: PayoutSwap,
+  plan: PayoutPlan,
+): Promise<{ outgoingLockMs: bigint; problems: string[] }> {
   await maker.call("send_payment", {
     invoice: swap.traderInvoice,
-    final_tlc_expiry_delta: toHex(outgoingDelta),
-    tlc_expiry_limit: toHex(limitMs),
+    final_tlc_expiry_delta: toHex(plan.outgoingDeltaMs),
+    tlc_expiry_limit: toHex(plan.limitMs),
   });
   const outgoing = await waitFor("the maker's cWBTC payment to appear in its channel", () =>
     findTlc(maker, swap.traderPubkey, "cWBTC", swap.paymentHash),
   );
   const outgoingLockMs = fromHex(outgoing.expiry);
-  assertNoProblems(
-    "maker's check of the real lock",
-    checkExpiryOrder({ makerDeadlineMs: deadlineMs, outgoingTlcExpiryMs: outgoingLockMs, nowMs: BigInt(Date.now()) }),
-  );
-  return { deadlineMs, limitMs, incomingLockMs, outgoingLockMs };
+  const problems = checkExpiryOrder({
+    makerDeadlineMs: plan.deadlineMs,
+    outgoingTlcExpiryMs: outgoingLockMs,
+    nowMs: BigInt(Date.now()),
+  });
+  return { outgoingLockMs, problems };
 }
 
 /**

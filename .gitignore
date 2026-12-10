@@ -14,3 +14,6 @@ node_modules/
 
 # macOS
 .DS_Store
+
+# The swap service log (D16): swap state for this machine only
+data/

@@ -10,9 +10,9 @@
 // Each check returns a list of problems. An empty list means it passed.
 
 import { createHash, randomBytes } from "node:crypto";
-import { encodeScript, type Script, TESTNET_CURRENCY } from "./asset.ts";
-import { formatMinutes } from "./format.ts";
-import { fromHex, sameHex, strip0x } from "./hex.ts";
+import { encodeScript, type Script, TESTNET_CURRENCY } from "../units/asset.ts";
+import { formatMinutes } from "../units/format.ts";
+import { fromHex, sameHex, strip0x } from "../units/hex.ts";
 
 // ---------------------------------------------------------------- secrets
 

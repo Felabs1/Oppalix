@@ -6,21 +6,27 @@
 // Needs both nodes running and connected, and the two channels from README step 6.
 //
 // P0-4 test hook: STOP_AFTER=4|5|6|7 npm run swap exits right after that step,
-// with no cleanup, as if the process crashed. Then see swap/recover.ts.
+// with no cleanup, as if the process crashed. Then see swap/cli/recover.ts.
 //
 // This script plays both roles because both nodes are on this machine: it calls
 // the trader's steps (trader.ts) and the maker's (maker.ts) in order and prints them.
 
-import { UNIT } from "./asset.ts";
-import { type Channel, findTlc, readyChannelPair } from "./channels.ts";
-import { newSecret } from "./checks.ts";
-import { cancelInvoice, maker, nodePubkey, trader, waitForPaymentSuccess, waitForReceived } from "./fiber.ts";
-import { formatAmount } from "./format.ts";
-import { fromHex } from "./hex.ts";
-import { checkCwbtcInvoice, createCkbInvoice, payCwbtcInvoice, settleWithLearnedSecret } from "./maker.ts";
-import type { FiberNode } from "./rpc.ts";
-import { MAKER_MAX_TRADER_FINAL_MS, MINUTE } from "./timing.ts";
-import { checkAndPayCkbInvoice, createCwbtcInvoice, settleCwbtcInvoice } from "./trader.ts";
+import { type Channel, findTlc, readyChannelPair } from "../fiber/channels.ts";
+import { cancelInvoice, maker, nodePubkey, trader, waitForPaymentSuccess, waitForReceived } from "../fiber/fiber.ts";
+import type { FiberNode } from "../fiber/rpc.ts";
+import { assertNoProblems, newSecret } from "../protocol/checks.ts";
+import {
+  checkCwbtcInvoice,
+  createCkbInvoice,
+  planPayout,
+  sendPayout,
+  settleWithLearnedSecret,
+} from "../protocol/maker.ts";
+import { MAKER_MAX_TRADER_FINAL_MS, MINUTE } from "../protocol/timing.ts";
+import { checkAndPayCkbInvoice, createCwbtcInvoice, settleCwbtcInvoice } from "../protocol/trader.ts";
+import { UNIT } from "../units/asset.ts";
+import { formatAmount } from "../units/format.ts";
+import { fromHex } from "../units/hex.ts";
 
 const CKB_AMOUNT = 10n * UNIT; // the trader pays 10 CKB...
 const CWBTC_AMOUNT = UNIT / 10n; // ...for 0.1 cWBTC. A fixed demo rate; the swap service will price from Binance (D17).
@@ -92,7 +98,7 @@ try {
 
   step(3, "maker", "checks the trader's invoice");
   const agreed = { paymentHash, traderPubkey, makerPubkey };
-  const seenTraderInvoice = await checkCwbtcInvoice(traderInvoice.invoice_address, { ...agreed, amount: CWBTC_AMOUNT });
+  await checkCwbtcInvoice(traderInvoice.invoice_address, { ...agreed, amount: CWBTC_AMOUNT });
   note(`OK: amount, cWBTC, H, sha256, payee, final expiry at most ${MAKER_MAX_TRADER_FINAL_MS / MINUTE} min`);
 
   step(4, "maker", `creates a hold invoice for ${formatAmount(CKB_AMOUNT)} CKB with the same H`);
@@ -109,22 +115,18 @@ try {
   stopHere(5);
 
   step(6, "maker", "works out its deadline, pays the trader's invoice with a capped lock, then checks the real lock");
-  const payOut = await payCwbtcInvoice({
-    traderInvoice: traderInvoice.invoice_address,
-    seenTraderInvoice,
-    makerInvoice: makerInvoice.invoice,
-    paymentHash,
-    traderPubkey,
-  });
+  const payoutSwap = { paymentHash, traderInvoice: traderInvoice.invoice_address, traderPubkey };
+  const plan = await planPayout(payoutSwap);
+  assertNoProblems("maker's time check", plan.problems);
+  const sent = await sendPayout(payoutSwap, plan);
+  assertNoProblems("maker's check of the real lock", sent.problems);
 
   await waitForReceived(trader, maker, paymentHash);
 
-  note(
-    `deadline to settle: ${minutesFromNow(payOut.deadlineMs)} | outgoing lock capped at ${payOut.limitMs / MINUTE} min`,
-  );
+  note(`deadline to settle: ${minutesFromNow(plan.deadlineMs)} | outgoing lock capped at ${plan.limitMs / MINUTE} min`);
 
   note(
-    `incoming CKB locked for ${minutesFromNow(payOut.incomingLockMs)} | outgoing cWBTC locked for ${minutesFromNow(payOut.outgoingLockMs)}`,
+    `incoming CKB locked for ${minutesFromNow(plan.incomingLockMs)} | outgoing cWBTC locked for ${minutesFromNow(sent.outgoingLockMs)}`,
   );
 
   note("OK: the outgoing lock ends within half the maker's remaining time | trader's invoice: Received");

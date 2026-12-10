@@ -10,10 +10,12 @@
     "typecheck": "tsc --noEmit",
     "lint": "biome check",
     "lint:fix": "biome check --write",
-    "test": "node --test swap/*.test.ts",
-    "swap": "node swap/run-swap.ts",
-    "recover": "node swap/recover.ts",
-    "status": "node swap/status.ts"
+    "test": "node --test \"swap/**/*.test.ts\"",
+    "swap": "node swap/cli/run-swap.ts",
+    "recover": "node swap/cli/recover.ts",
+    "status": "node swap/cli/status.ts",
+    "service": "node swap/service/server.ts",
+    "trade": "node swap/cli/trade.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

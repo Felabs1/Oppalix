@@ -135,7 +135,24 @@ npm run status -- <H>             # where the swap stands on both nodes (add --w
 npm run recover -- <H>            # the maker settles, cancels or waits (add --watch to keep waiting)
 ```
 
-`recover` never prints the secret `P`. Run it only when no swap process is still working on that hash.
+`recover` never prints the secret `P`. Run it only when nothing else is working on that hash, including the swap service.
+
+### 9. Run the swap service
+
+```bash
+npm run service      # the maker's swap service on http://127.0.0.1:8300; keep it running
+npm run trade -- 10  # in another terminal: the trader spends up to 10 CKB through the service
+```
+
+The service prices swaps from Binance (an internet connection is needed), logs every swap to `data/swaps.log` (git-ignored), and on start resumes any swap that hadn't finished. `trade` prints each step, then checks that the channel balances moved exactly as quoted. To test failures:
+
+```bash
+npm run trade -- 10 --no-pay                 # never pay: the service cancels after its 60 s window
+npm run trade -- 10 --pause-before-pay 25    # stop and restart the service during the pause
+npm run trade -- 10 --pause-before-settle 25 # same, after the maker has paid out
+```
+
+The API and its settings are in [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md), D18. `PORT` and `SWAP_LOG` change the port and the log file.
 
 ## Documents
 

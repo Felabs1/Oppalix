@@ -2,8 +2,8 @@
 // and payments, and the shapes of the answers. Methods and fields follow
 // https://www.fiber.world/docs/api-reference ; channels are in channels.ts.
 
-import type { Invoice } from "./checks.ts";
-import type { InvoiceStatus, PaymentStatus } from "./recovery.ts";
+import type { Invoice } from "../protocol/checks.ts";
+import type { InvoiceStatus, PaymentStatus } from "../protocol/recovery.ts";
 import { FiberNode, RpcError } from "./rpc.ts";
 
 export const maker = new FiberNode("maker", process.env.MAKER_RPC ?? "http://127.0.0.1:8227");
@@ -26,14 +26,27 @@ export async function nodePubkey(node: FiberNode): Promise<string> {
   return (await node.call<{ pubkey: string }>("node_info")).pubkey;
 }
 
-/** The status of the node's invoice for this hash, or null if it has none. */
-export async function getInvoiceStatus(node: FiberNode, paymentHash: string): Promise<InvoiceStatus | null> {
+/** Decodes an invoice address, as the node reads it. */
+export async function parseInvoice(node: FiberNode, address: string): Promise<Invoice> {
+  return (await node.call<{ invoice: Invoice }>("parse_invoice", { invoice: address })).invoice;
+}
+
+/** The node's own invoice for this hash, with its status, or null if it has none. */
+export async function getInvoice(
+  node: FiberNode,
+  paymentHash: string,
+): Promise<(InvoiceResult & { status: InvoiceStatus }) | null> {
   try {
-    return (await node.call<{ status: InvoiceStatus }>("get_invoice", { payment_hash: paymentHash })).status;
+    return await node.call<InvoiceResult & { status: InvoiceStatus }>("get_invoice", { payment_hash: paymentHash });
   } catch (err) {
     if (err instanceof RpcError && err.message.includes("invoice not found")) return null;
     throw err;
   }
+}
+
+/** The status of the node's invoice for this hash, or null if it has none. */
+export async function getInvoiceStatus(node: FiberNode, paymentHash: string): Promise<InvoiceStatus | null> {
+  return (await getInvoice(node, paymentHash))?.status ?? null;
 }
 
 /** The node's payment for this hash, or null if it never paid it. */

@@ -5,7 +5,7 @@
 // changes, so a long test (scenario C runs ~4 h) leaves a short log.
 // It only reads; it never settles or cancels anything.
 
-import { type Channel, isCwbtcChannel, listChannels } from "./channels.ts";
+import { type Channel, isCwbtcChannel, listChannels } from "../fiber/channels.ts";
 import {
   describePayment,
   getInvoiceStatus,
@@ -15,11 +15,11 @@ import {
   readHashArgs,
   sleep,
   trader,
-} from "./fiber.ts";
-import { formatAmount } from "./format.ts";
-import { fromHex } from "./hex.ts";
-import { heldTlcDirection } from "./recovery.ts";
-import type { FiberNode } from "./rpc.ts";
+} from "../fiber/fiber.ts";
+import type { FiberNode } from "../fiber/rpc.ts";
+import { heldTlcDirection } from "../protocol/recovery.ts";
+import { formatAmount } from "../units/format.ts";
+import { fromHex } from "../units/hex.ts";
 
 const { paymentHash, watch } = readHashArgs("status");
 const POLL_MS = 15_000;

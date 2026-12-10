@@ -54,7 +54,7 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
 - **Source:** https://www.fiber.world/docs/build/gaming/simple-game
 
 ### D11. TypeScript for the swap code (resolves O1)
-- **Why:** The swap service will reuse the P0-3 modules (`swap/rpc.ts`, `swap/checks.ts`). The web app uses fiber-js and CCC, which are TypeScript too.
+- **Why:** The swap service will reuse the P0-3 modules (now `swap/fiber/rpc.ts`, `swap/protocol/checks.ts`). The web app uses fiber-js and CCC, which are TypeScript too.
 - **How:** Node 24 runs `.ts` files directly by stripping the types, so there's no build step. No runtime dependencies: `fetch`, `crypto` and the test runner are built into Node. Two dev-only dependencies, pinned exactly: `typescript` 7.0.2 (`tsc --noEmit`, type checking only) and `@types/node` 24.19.4.
 - **Decided:** 2026-12-10, by Felix, during P0-3.
 
@@ -77,24 +77,26 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
   - Fiber v0.10.1 source: `graph.rs` (`rand_tlc_expiry_delta`); `network.rs` (`timeout_hold_tlc`); `channel.rs` (`maintain_expiring_received_tlcs`); `config.rs` (`MIN_TLC_EXPIRY_DELTA`)
 
 ### D14. After a crash, the maker settles, cancels or waits, decided from its own node's state
-- **Why:** A swap can stop at any step. The maker's node records everything needed: its invoice status, its outgoing payment's status, and the secret `P` if that payment succeeded. `recoveryAction` (`swap/recovery.ts`) maps that state to one action, as the docs' Cross-Chain Hub does with its order states.
+- **Why:** A swap can stop at any step. The maker's node records everything needed: its invoice status, its outgoing payment's status, and the secret `P` if that payment succeeded. `recoveryAction` (`swap/protocol/recovery.ts`) maps that state to one action, as the docs' Cross-Chain Hub does with its order states.
 - **Rules:**
   - Settle only after checking `sha256(P) == H`.
   - Cancel only if the maker never paid out, or its payment is `Failed` and no outbound TLC with `H` is left. The docs define `Failed` as "no unresolved issued TLC".
   - Never act on a state our swap order can't produce; alert instead.
-- **Trade-off:** `recover` must not run while a swap process is still working on the same hash. P0-6's state machine replaces that manual rule.
+- **Trade-off:** `recover` must not run while anything else is working on the same hash. The swap service (D18) applies these rules itself, with one loop per hash, and resumes its own swaps when it starts. `recover` stays for swaps run by `run-swap.ts`, and must not be run on a hash the service is driving.
 - **Sources:**
   - https://www.fiber.world/docs/res/cross-chain-htlc
   - https://www.fiber.world/docs/concept/payments/payment-lifecycle
 - **Decided:** 2026-12-10, during P0-4.
 
 ### D15. Code layout and checks: one job per file, Biome for format and lint
-- **Layout:** files are grouped by layer (ARCHITECTURE.md, "Swap service"):
-  - entry points (`run-swap`, `recover`, `status`) call the roles;
+- **Folders:** 3 to 10 files per folder, one level deep. Since 2026-12-11, `swap/` has six: `cli`, `service`, `pricing`, `protocol`, `fiber`, `units`. Each test sits next to its module.
+- **Layers:** files are grouped by layer (ARCHITECTURE.md, "Swap service"):
+  - entry points (`run-swap`, `recover`, `status`, `server`, `trade`) call the service or the roles;
+  - the service (`service`, `runner`, `journal`) runs the swaps (D18);
   - roles (`maker`, `trader`) do one swap step per function and print nothing;
-  - data access (`fiber`, `channels`) wraps the node calls;
+  - data access (`fiber`, `channels`, `store`, `price`) wraps the node calls, the log file and the price feed;
   - `rpc` is the transport;
-  - logic (`checks`, `timing`, `recovery`, `asset`, `format`, `hex`) is pure and tested without a node.
+  - logic (`checks`, `timing`, `recovery`, `quote`, `lifecycle`, `asset`, `format`, `hex`) is pure and tested without a node.
 - **Size rule:** a code file over 150 lines is reviewed for parts that can become reusable modules, split only along real responsibilities. Accepted exception: `run-swap.ts` (about 200 lines, mostly the printed 8-step walkthrough), kept whole on 2026-12-10. Revisit in P0-7, which needs the same step sequence without printing.
 - **Checks:**
   - `npm run typecheck` runs `tsc` with `strict`, `noUnusedLocals` and `noUnusedParameters`.
@@ -136,7 +138,7 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
 - **Why Binance:**
   - No key, live prices (the docs give the data source as "Memory"), and both prices in one request that costs 4 of the 6,000 weight units each IP gets per minute.
   - CoinGecko averages many exchanges, but without a key its limit is per IP and shared with everyone on that IP; its free Demo key needs an account.
-  - OKX doesn't list CKB-USDT. A fixed rate makes quotes meaningless: the P0-3 placeholder is 100 CKB per BTC, while the market was about 31,000.
+  - OKX doesn't list CKB-USDT. A fixed rate makes quotes meaningless: the P0-3 placeholder is 100 CKB per BTC, while the market was about 31 million (BTC $47,445 ÷ CKB $0.001532; corrected during P0-6 from "31,000").
 - **Rules:**
   - Fetch on a timer, not per quote: single calls took 2.5 to 3.7 s from this machine.
   - Quote only from a recent price. If the price is too old or the last fetch failed, refuse to quote; never fall back to a fixed rate.
@@ -151,6 +153,48 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
   - Binance's live `exchangeInfo` (`REQUEST_WEIGHT` 6,000 per minute)
   - https://docs.coingecko.com/docs/errors-and-rate-limits
 - **Decided:** 2026-12-11, by Felix, during P0-5.
+
+### D18. Swap service: JSON over HTTP on localhost, one loop per swap that follows the node's state
+- **API:** Node's built-in `http` module, no framework and no new dependency. It listens on `127.0.0.1:8300` only, like the node's RPC (D8).
+  - `POST /quotes {traderPubkey, maxCkb}` returns a quote: `quoteId`, `ckbAmount`, `cwbtcAmount`, `ckbPerBtc`, `expiresAtMs` and the maker's pubkey.
+  - `POST /swaps {quoteId, traderInvoice}` returns `paymentHash`, `makerInvoice` and `payByMs`.
+  - `GET /swaps/<paymentHash>` returns the stage: `awaiting_payment`, `awaiting_settlement`, `completed`, `cancelled` or `alert`, with the reason.
+  - Amounts are whole base units written as decimal strings, so no amount passes through a JavaScript number.
+  - `maxCkb` is the most the trader will spend. cWBTC is sold in whole units and the CKB charged is rounded up to the shannon, so `ckbAmount` is at most `maxCkb`.
+  - Errors come back as `{error}` with 400 (bad input), 404 (unknown), 409 (quote used, hash in use, no channels or balance), 410 (quote expired) or 503 (no fresh price). Anything else is a 500, with details only in the service's output.
+- **Settings:**
+
+  | Setting | Value |
+  |---|---|
+  | Spread | 1% (100 bps) |
+  | Quote expiry | 30 s |
+  | Window for the trader to pay | 60 s from the start of the swap |
+  | Price refresh / maximum price age | 10 s / 30 s |
+  | Swap size | 1 to 100 CKB |
+  | Polling interval / retry after an error | 250 ms / 5 s |
+  | Request timeout / body limit | 30 s / 16 KiB |
+
+- **How a swap runs:**
+  - Steps 3 and 4 (check the trader's invoice, create the maker's) run one swap at a time, so two requests can't use the same quote or hash.
+  - Before creating the maker's invoice, the service checks both its log and the node (`get_invoice` by `H`). The docs say "Invoice creation is not automatically idempotent" (fiber-checkout, a community SDK page).
+  - From then on, one loop per hash reads the maker's node every 250 ms (its invoice, its payment, any outgoing TLC) and `nextStep` (`lifecycle.ts`) picks the action. Nothing is decided from memory, so the same loop carries on after an error or a restart.
+- **Rules on top of D14:**
+  - An invoice still `Open` after the payment window is cancelled, so it can't be paid later.
+  - `paying_out` is logged after the time checks pass and right before `send_payment`.
+  - If `paying_out` is logged but the node has no payment for `H`, the swap ends in `alert`: never pay twice.
+  - If the node answers `send_payment` with an RPC error and holds no payment or TLC for `H`, nothing was sent, so the swap is cancelled and the trader's CKB goes back.
+  - If the real outgoing lock fails its check after paying, the service logs an alert but carries on: the payment can't be taken back, and settling is still the maker's best move.
+- **Probe, 2026-12-11:** a second `send_payment` for a hash whose payment had succeeded was refused with `Payment session already exists … status: Success`, and nothing moved. So the node also refuses that duplicate. Not tested: a hash whose earlier payment `Failed`.
+- **Trade-offs (known debt):**
+  - Polling costs 3 RPC calls per active swap every 250 ms. P0-7 will measure it.
+  - Liquidity isn't reserved per quote. Two quotes can count on the same cWBTC; the later payout then fails, and that swap is cancelled with the trader's CKB returned.
+  - No auth or rate limit, which is acceptable only while the API is on localhost. Each quote adds a log line, so spam would grow the log (D16).
+  - One service process per maker node and log file. Two would break "one loop per hash".
+- **Sources:**
+  - https://nodejs.org/docs/latest-v24.x/api/http.html (`createServer` options, `requestTimeout`)
+  - https://www.fiber.world/docs/build/community-sdk/fiber-checkout (invoice creation not idempotent)
+  - https://www.fiber.world/docs/api-reference/payments/payment and https://www.fiber.world/docs/api-reference/payments/invoice
+- **Decided:** 2026-12-11, during P0-6. The settings were approved by Felix in the P0-6 plan.
 
 ## Open decisions
 

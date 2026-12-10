@@ -9,7 +9,7 @@
 // (default 14 days). With a limit under final expiry + 8 h, the padding is
 // exactly 4 h. Our Testnet runs measured locks of 5 to 7 days with the default.
 
-import { formatMinutes } from "./format.ts";
+import { formatMinutes } from "../units/format.ts";
 
 export const MINUTE = 60_000n;
 export const HOUR = 60n * MINUTE;
