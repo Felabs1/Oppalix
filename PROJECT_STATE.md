@@ -31,7 +31,22 @@
 - The maker's total includes a 70 CKB deposit from another Testnet address (lock args `0xf12e0816…`), which arrived in block 23334895 after the faucets. The maker node spent that cell as one input of the cWBTC funding transaction.
 - Each funding transaction logged one `WARN … already in pool` on the maker. The docs don't mention this message. Our reading: the node submitted a transaction the CKB mempool already had. Both transactions were committed and both channels reached `ChannelReady`, so it did no harm.
 
-No swap code yet.
+**P0-3: the swap protocol, success path.** Verified 2026-12-10 with `npm run swap` ([swap/run-swap.ts](swap/run-swap.ts)):
+
+| Run | Settings | Result |
+|---|---|---|
+| 1 | Default locks | Swap completed in 1.1 s. But it showed the CKB payment locked for about 7 days, not the 6 h we expected |
+| 2 | `final_tlc_expiry_delta` set | **Stopped by the new lock check:** outgoing 7,360 min against incoming 9,960 min. Both invoices cancelled, both payments returned |
+| 3, 4 | `tlc_expiry_limit` caps (D13) | Swap completed in 1.08 s. Locks exactly 960.0 min (CKB) and 400.0 min (cWBTC), the same on both runs |
+
+- Every completed swap moved exactly 10 CKB trader → maker and 0.1 cWBTC maker → trader. The routing fee was 0, because the channels are direct.
+- Channels now: CKB channel trader 870 / maker 30; cWBTC channel maker 49.7 / trader 0.3. No payment is still held, and on-chain balances didn't change.
+- Checks: `npm run typecheck` is clean, and `npm test` passes 23 of 23.
+- **What the runs taught us** (see ARCHITECTURE.md, "Timing"):
+  - Fiber's default payment hash is blake2b, so both invoices must set SHA-256 (D12).
+  - Every payment lock gets a random privacy padding of at least 4 h, up to 14 days by default. That's in Fiber's source, not the docs. The fix is to cap every lock with `tlc_expiry_limit` (D13).
+
+Not yet: failure paths (P0-4), saving swap state across a crash (O3), and a price source (O4). The script keeps the secret `P` in memory only. If it crashes before step 7, nobody can settle, and both payments return when their locks end (at most 16 h for the trader's CKB).
 
 ## Broken
 
@@ -41,10 +56,10 @@ Nothing known.
 
 | Item | What the docs say | How we handle it |
 |---|---|---|
-| Throughput | No trades-per-second figure anywhere | Measure on Testnet and publish our own numbers |
+| Throughput | No trades-per-second figure anywhere | First measurement: one swap takes about 1.1 s end to end (two local nodes, direct channels, one swap at a time). Concurrent swaps not measured yet |
 | "No wrapped assets" | The Cross-Chain Hub swaps "wrapped BTC on CKB" for native BTC on Lightning | Don't claim it; research other paths |
 | Payjoin privacy | Not mentioned in the Fiber or Nervos docs | Research item |
-| Free-option risk | The final-hop TLC expiry is at least about 160 minutes, so a trader can delay settling | Short quote windows, spreads and per-trader limits |
+| Free-option risk | The final-hop TLC expiry is at least about 160 minutes, and Fiber adds at least 4 h of privacy padding (source, not docs). So a trader can delay settling by up to 6 h 40 min with our settings | Short quote windows, spreads and per-trader limits (D4, D13) |
 | Cross-Chain Hub | Described as in the "prototype verification stage" | Later phase, Testnet only |
 | Browser access to the maker | The docs don't explain how to give our own node a `/wss/` address | Our `fnn` already listens for `/ws/` on port 8228; `/wss/` still needs TLS in front. Open question; see [ARCHITECTURE.md](ARCHITECTURE.md) |
 | Hold invoices in fiber-js | `settleInvoice` exists, but the docs warn about the SDK's pinned invoice type | Verify in fiber-js v0.10.1 |
@@ -52,7 +67,7 @@ Nothing known.
 
 ## Next
 
-Task **P0-3** in [TASKS.md](TASKS.md): the swap script's success path, using two hold invoices with the same payment hash.
+Task **P0-4** in [TASKS.md](TASKS.md): the swap's failure paths. Confirm all funds come back when either side stops.
 
 ## Hackathon
 

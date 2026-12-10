@@ -18,7 +18,7 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
 
 ### D4. The trader generates the secret
 - **Why:** The trader settles first and receives the asset they bought. Settling reveals the secret to the maker, so the maker can always claim its side.
-- **Trade-off:** Until expiry, the trader can choose whether to complete the swap. That's a free option against the maker. The final-hop TLC expiry is at least about 160 minutes. We limit the risk with short quote windows, spreads and per-trader limits.
+- **Trade-off:** Until the maker's payment expires, the trader can choose whether to complete the swap. That's a free option against the maker. An honest trader's node stops at its invoice's 1 h expiry, but a modified node could wait until the payment's lock ends: **6 h 40 min** with our settings (160 min final expiry + Fiber's 4 h privacy padding; see D13). We limit the risk with short quote windows, spreads and per-trader limits.
 - **Source:** https://www.fiber.world/docs/concept/payments/invoice-guide
 
 ### D5. Fiber nodes: `fnn` v0.10.1, version pinned. Native binary locally, Docker on a server
@@ -53,11 +53,32 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
 - **Why:** The docs give no trades-per-second figure. The only timing they give is "roughly 300-500 ms" per transaction with both nodes on one machine. We'll measure our own numbers on Testnet.
 - **Source:** https://www.fiber.world/docs/build/gaming/simple-game
 
+### D11. TypeScript for the swap code (resolves O1)
+- **Why:** The swap service will reuse the P0-3 modules (`swap/rpc.ts`, `swap/checks.ts`). The web app uses fiber-js and CCC, which are TypeScript too.
+- **How:** Node 24 runs `.ts` files directly by stripping the types, so there's no build step. No runtime dependencies: `fetch`, `crypto` and the test runner are built into Node. Two dev-only dependencies, pinned exactly: `typescript` 7.0.2 (`tsc --noEmit`, type checking only) and `@types/node` 24.19.4.
+- **Decided:** 2026-12-10, by Felix, during P0-3.
+
+### D12. SHA-256 payment hashes, set explicitly on both invoices
+- **Why:** Fiber's default is blake2b (`ckb_hash`). If the two invoices used different algorithms, the trader could settle one side and the maker couldn't settle the other. Each side's check rejects an invoice that isn't SHA-256. Lightning, through the Cross-Chain Hub, also requires SHA-256.
+- **Sources:** https://www.fiber.world/docs/concept/payments/invoice-guide, https://www.fiber.world/docs/res/cross-chain-htlc
+
+### D13. Lock times: 12 h / 160 min final expiry, every payment capped with `tlc_expiry_limit`
+- **Why:** The docs' Cross-Chain Hub rule is that the outgoing lock is at most half the time left on the incoming side. Fiber adds a random privacy padding of at least 4 h to every lock, up to 14 days in total by default. We found this in its source, not the docs, after measuring 5 to 7 day locks. So both payers cap their locks.
+- **Numbers:**
+  - The trader's CKB payment is locked for 16 h (12 h + 4 h).
+  - The maker's cWBTC payment is locked for 6 h 40 min (160 min + 4 h), capped at half of the maker's remaining time (about 8 h).
+  - Both were measured on Testnet and repeat exactly.
+- **Trade-off:** if a swap fails, the trader's CKB is locked for up to 16 h. That's the minimum that satisfies the half rule with 1 h 20 min to spare, given the 4 h padding.
+- **Sources:**
+  - https://www.fiber.world/docs/res/cross-chain-htlc
+  - https://www.fiber.world/docs/api-reference/payments/payment
+  - Fiber v0.10.1 source: `graph.rs` (`rand_tlc_expiry_delta`) and `channel.rs` (`hold_expire_at`)
+
 ## Open decisions
 
 | # | Decision | Options | Notes |
 |---|---|---|---|
-| O1 | Swap service language | TypeScript or Rust | TypeScript matches fiber-js and CCC in the web app; Rust matches `fnn` |
+| ~~O1~~ | ~~Swap service language~~ | Decided: TypeScript (D11) | |
 | O2 | Web app framework and build tool | Vite, Next.js, Webpack 5 or similar | Must serve the cross-origin isolation headers that fiber-js needs |
 | O3 | Swap service storage | Not decided | Must survive restarts mid-swap |
 | O4 | Price source for quotes | Not decided | |

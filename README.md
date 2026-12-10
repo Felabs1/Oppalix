@@ -4,7 +4,7 @@ Oppalix is a fast exchange where traders keep custody of their own funds. It's b
 
 Each trade is an off-chain payment inside a Fiber channel, so a trade doesn't wait for a block or pay an on-chain fee. Every swap is atomic: either both sides complete or neither does. Only the net balance is settled on CKB, when a channel closes.
 
-> **Status: early build.** Two Fiber nodes (a maker and a trader) run locally on **CKB Testnet**. There's no swap code yet. See [PROJECT_STATE.md](PROJECT_STATE.md).
+> **Status: early build.** Two Fiber nodes (a maker and a trader) run locally on **CKB Testnet**, and a script runs a complete atomic swap between them in about a second. There's no swap service or web app yet. See [PROJECT_STATE.md](PROJECT_STATE.md).
 
 ## What it does
 
@@ -27,7 +27,7 @@ Right now this sets up the two local Testnet nodes, task P0-1. It follows Fiber'
 | [`ckb-cli`](https://github.com/nervosnetwork/ckb-cli) | Creates each node's CKB account and key |
 | Testnet CKB, at least 500 per node | From the [CKB faucet](https://faucet.nervos.org). A cWBTC channel reserves 185 CKB per side |
 | Testnet cWBTC for the maker | From the [cWBTC faucet](https://faucet-cwbtc.ckb.dev/), which sends 100 cWBTC |
-| Node.js with npm *(later)* | For the web app using `@nervosnetwork/fiber-js` |
+| Node.js 24 or newer, with npm | Runs the swap script (TypeScript, run directly by Node), and later the web app |
 
 ### 1. Install the Fiber node
 
@@ -112,6 +112,19 @@ Each node accepts the other's request automatically. Then wait until `state.stat
 bin/fnn-cli channel list_channels
 bin/fnn-cli --url http://127.0.0.1:8237 channel list_channels
 ```
+
+### 7. Run a swap
+
+Both nodes must be running and connected (step 5), with the channels from step 6.
+
+```bash
+npm install        # dev-only: TypeScript and Node types, for type checking
+npm run typecheck  # tsc --noEmit
+npm test           # the swap's safety checks
+npm run swap       # one swap: the trader pays 10 CKB for 0.1 cWBTC
+```
+
+`npm run swap` prints all 8 steps of the swap (see [ARCHITECTURE.md](ARCHITECTURE.md), "Swap flow"), both payment locks, and the channel balances before and after. It exits with an error if any check fails, after cancelling both invoices so nothing stays locked.
 
 ## Documents
 

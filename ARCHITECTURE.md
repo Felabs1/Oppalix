@@ -1,6 +1,6 @@
 # Architecture
 
-> **Status: planned.** Nothing below is implemented yet. The design follows the Fiber v0.10.1 docs; sources are listed at the end.
+> **Status: early build.** Implemented so far: the two Testnet nodes, their channels, and the swap protocol as a script (`swap/`). The swap service, the web app and Lightning are still planned. The design follows the Fiber v0.10.1 docs; sources are listed at the end.
 
 ## Overview
 
@@ -42,7 +42,14 @@
 | Store | Keeps quotes and swap state |
 | HTTP API | Lets the trader app ask for quotes and follow swap status |
 
-The language for this service is still open; see [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md).
+It will be written in TypeScript (decision D11). The swap protocol already exists as a script, and the service will reuse its modules:
+
+| File | Job |
+|---|---|
+| `swap/rpc.ts` | JSON-RPC client for a Fiber node. Throws on every error, so a failed call never looks like an empty result |
+| `swap/checks.ts` | The swap's safety checks, as pure functions: invoice checks, the maker's deadline and lock cap, preimage check |
+| `swap/checks.test.ts` | Tests for every check, using real `parse_invoice` output as fixtures |
+| `swap/run-swap.ts` | Runs one full swap between the local maker and trader nodes, playing both roles |
 
 ### 3. Trader app
 - A web app that connects a CKB wallet through CCC (for example JoyID).
@@ -69,16 +76,41 @@ Fiber's Cross-Chain Hub (CCH) plus an LND node. The docs describe CCH as a proto
 
 ## Swap flow (example: trader sells CKB, buys cWBTC)
 
-1. The trader asks the swap service for a quote: price, size and expiry.
-2. The trader generates a secret `P` and its hash `H = sha256(P)`.
-3. The maker node creates a **hold invoice** for the CKB amount, with `payment_hash = H` and no preimage. The trader pays it. The maker's invoice moves to `Received`, but the maker can't claim it without `P`.
-4. The trader creates a **hold invoice** for the cWBTC amount with the same `H`. The swap service checks it with `parse_invoice` (amount, asset, expiry), and then the maker pays it. The trader's invoice moves to `Received`.
-5. The trader calls `settle_invoice(H, P)` and receives the cWBTC. The maker's payment succeeds, and `get_payment` returns `payment_preimage`, which is `P`.
-6. The maker calls `settle_invoice(H, P)` on its CKB invoice, which becomes `Paid`.
+This order follows the docs' Cross-Chain Hub, which does the same job as our maker: it receives one payment, pays out another on the same hash, and learns the secret from it. The trader's invoice comes first, so the maker can check it before the trader locks any funds. Implemented in `swap/run-swap.ts`.
 
-**If either side stops**, the receiver calls `cancel_invoice` or the hold times out. Either way, the held payments are released back to their senders, so no one ends up with both assets.
+| # | Who | Step | RPC |
+|---|---|---|---|
+| 1 | Trader | Secret `P` (32 random bytes) and `H = sha256(P)` | — |
+| 2 | Trader | Hold invoice for the cWBTC, `payment_hash = H`, `hash_algorithm = sha256`, final expiry 160 min, expiry 1 h | `new_invoice` |
+| 3 | Maker | Checks it: amount, cWBTC script, `H`, SHA-256, payee, final expiry at most 240 min, not about to expire | `parse_invoice` |
+| 4 | Maker | Hold invoice for the CKB, same `H`, SHA-256, final expiry 12 h, expiry 16 h | `new_invoice` |
+| 5 | Trader | Checks it the same way, then pays with `tlc_expiry_limit` 16 h 10 min. The maker's invoice → `Received` | `parse_invoice`, `send_payment` |
+| 6 | Maker | Works out its deadline (the earlier of its invoice expiry and the incoming lock), pays the trader's invoice with `tlc_expiry_limit` = half the time left, then checks the real outgoing lock. The trader's invoice → `Received` | `list_channels`, `send_payment` |
+| 7 | Trader | Settles with `P` and receives the cWBTC. The maker's payment → `Success`, carrying `P` | `settle_invoice`, `get_payment` |
+| 8 | Maker | Checks `sha256(P) == H`, then settles and receives the CKB | `settle_invoice` |
 
-**Timing rule:** the maker's CKB invoice must stay valid longer than the maker's outgoing cWBTC payment can stay pending. That way the maker can always settle after learning `P`.
+On Testnet a swap takes about **1.1 seconds** from step 1 to step 8 (both nodes on one Mac, direct channels).
+
+**If either side stops** before `P` is revealed, the receivers call `cancel_invoice`, or the holds time out. Either way the held payments go back to their senders, so no one ends up with both assets. The script cancels both invoices if any check fails before step 7.
+
+### The hash must be SHA-256 on both invoices
+
+Fiber's default payment hash is **blake2b** (`ckb_hash`), not SHA-256. If the two invoices used different algorithms, the trader could settle the cWBTC invoice while the maker couldn't use the same `P` on its CKB invoice. Both invoices set `hash_algorithm: sha256`, and each side checks the other's. SHA-256 is also what Lightning needs later.
+
+### Timing: how long each payment can stay locked
+
+The danger is that the trader waits until the maker can no longer settle its CKB invoice, then settles the cWBTC anyway. So the maker's outgoing payment must end well before its own deadline. The docs' Cross-Chain Hub rule: **the outgoing lock may be at most half the time left on the incoming side.**
+
+How long a payment stays locked isn't just the invoice's final expiry:
+- **Privacy padding.** The payer's node adds a random padding of 1 to *n* times 4 hours (Fiber v0.10.1 source, `graph.rs`; not in the docs). It's bounded by the payment's `tlc_expiry_limit`, which defaults to 14 days. Our first runs without a limit measured locks of **5 to 7 days**. With a limit under final expiry + 8 h, the padding is exactly 4 h.
+- **The hold ends at the invoice's expiry.** A node releases a held payment at the earlier of its invoice's expiry and the payment's lock (v0.10.1 source, `channel.rs`). So the maker's deadline is the earlier of the two.
+
+| Payment | Final expiry | Padding | Lock | Capped by |
+|---|---|---|---|---|
+| Trader → maker (CKB) | 12 h | 4 h | **16 h** | the trader's `tlc_expiry_limit` of 16 h 10 min |
+| Maker → trader (cWBTC) | 160 min (the minimum) | 4 h | **6 h 40 min** | the maker's `tlc_expiry_limit`: half its remaining time, about 8 h |
+
+Measured on Testnet: 960.0 and 400.0 minutes, the same on every run. If a swap fails, the trader's CKB can be locked for up to 16 h and the maker's cWBTC for up to 6 h 40 min.
 
 ## Channels and liquidity
 
@@ -108,4 +140,7 @@ Fiber's Cross-Chain Hub (CCH) plus an LND node. The docs describe CCH as a proto
 - External funding: https://www.fiber.world/docs/concept/channels/external-funding
 - cWBTC, whitelist, reserves: https://www.fiber.world/docs/quick-start/transfer-stablecoin
 - Channel RPC (`max_tlc_number_in_flight`): https://www.fiber.world/docs/api-reference/channels/channel
-- Cross-Chain Hub: https://www.fiber.world/docs/res/cross-chain-htlc
+- Cross-Chain Hub (swap order, Expiry Cascade, Preimage Verification): https://www.fiber.world/docs/res/cross-chain-htlc
+- Payment RPC (`send_payment`: `final_tlc_expiry_delta`, `tlc_expiry_limit`; `get_payment`): https://www.fiber.world/docs/api-reference/payments/payment
+- Invoice RPC (`new_invoice`, `parse_invoice`, `hash_algorithm`): https://www.fiber.world/docs/api-reference/payments/invoice
+- Not in the docs, read from Fiber's source at tag v0.10.1: the privacy padding on locks (`crates/fiber-lib/src/fiber/graph.rs`, `rand_tlc_expiry_delta`) and when a held payment is released (`crates/fiber-lib/src/fiber/channel.rs`, `hold_expire_at`)
