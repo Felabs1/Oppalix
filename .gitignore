@@ -6,6 +6,9 @@ bin/
 nodes/*/*
 !nodes/*/config.yml
 
+# npm packages (reinstall with `npm install`)
+node_modules/
+
 # Backups created by `sed -i.bak`
 *.bak
 
