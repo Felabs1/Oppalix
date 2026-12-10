@@ -11,11 +11,14 @@ In priority order. **P0** is needed for a working hackathon demo, **P1** complet
   Done 2026-12-10: 1,000 CKB and 50 cWBTC, both `ChannelReady`. See README step 6 and PROJECT_STATE.
 - [x] **P0-3. Swap script, success path.** Run the six-step swap from [ARCHITECTURE.md](ARCHITECTURE.md) using two hold invoices with the same payment hash. Confirm both invoices end `Paid` and the channel balances moved correctly.
   Docs: [Hold Invoice](https://www.fiber.world/docs/concept/payments/hold-invoice)
-  Done 2026-12-10: `npm run swap` completes in about 1.1 s with capped locks (16 h / 6 h 40 min). See PROJECT_STATE.
-- [ ] **P0-4. Swap script, failure paths.** Confirm all funds come back when:
-  - the trader stops after paying the maker's invoice;
-  - the maker stops before paying the trader's invoice;
-  - the trader holds the secret until expiry. With our settings (D13) the maker's payment returns after 6 h 40 min, so this test runs for hours.
+  Done 2026-12-10: `npm run swap` completes in about 1.1 s with capped locks (16 h / 6 h 40 min; 17 h / 6 h 40 min since P0-4). See PROJECT_STATE.
+- [ ] **P0-4. Swap script, failure paths.** Confirm nobody gets both assets and every held payment comes back when the swap stops part-way (ARCHITECTURE.md, "If a swap stops part-way"):
+  - [x] A: the maker stops after the trader settled. `recover` settles.
+  - [x] B: the maker stops after the trader paid, before paying out. `recover` cancels.
+  - [x] The maker stops before the trader paid. `recover` cancels.
+  - [ ] C: the trader never settles after the maker paid. Its node should give the cWBTC back about 4 h later (v0.10.1 source), then `recover` cancels. Started 2026-12-10 20:22 UTC.
+  - [x] D: a check fails before anyone settles. Both invoices are cancelled (P0-3 run 2).
+  Docs: [Hold Invoice](https://www.fiber.world/docs/concept/payments/hold-invoice), [Payment Lifecycle](https://www.fiber.world/docs/concept/payments/payment-lifecycle), [Cross-Chain Hub](https://www.fiber.world/docs/res/cross-chain-htlc)
 - [ ] **P0-5. Resolve open decisions O3 and O4** in [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md): storage and price source. (O1, the service language, is decided: TypeScript, D11.)
 - [ ] **P0-6. Swap service.** Build the quote engine with quote expiry, the swap state machine with safe retries, storage, and the HTTP API.
 - [ ] **P0-7. Measure.** Run repeated swaps up to the in-flight limit. Record swaps per second, median and p95 swap time, and failure reasons.

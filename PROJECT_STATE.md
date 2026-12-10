@@ -50,7 +50,24 @@
   - Fiber's default payment hash is blake2b, so both invoices must set SHA-256 (D12).
   - Every payment lock gets a random privacy padding of at least 4 h, up to 14 days by default. That's in Fiber's source, not the docs. The fix is to cap every lock with `tlc_expiry_limit` (D13).
 
-Not yet: failure paths (P0-4), saving swap state across a crash (O3), and a price source (O4). The script keeps the secret `P` in memory only. If it crashes before step 7, nobody can settle, and both payments return when their locks end (at most 16 h for the trader's CKB).
+**P0-4: the swap's failure paths.** In progress; scenarios A, B and D verified 2026-12-10:
+
+| Test | Result |
+|---|---|
+| Probe: hold invoice with a 2 min expiry, paid, then left | 90 s after expiry: still `Received`, payment still held, and `settle_invoice` was **accepted**. The docs' Hold Invoice page says the hold ends at the invoice's expiry; v0.10.1 doesn't do that once the payment has arrived (source: `network.rs`) |
+| Success run with the new locks (D13) | 1.09 s. Trader's lock 1,020.0 min, maker's deadline 840.0 min, cap 419 min, maker's lock 400.0 min |
+| A: maker stops after the trader settled | `recover` checked `sha256(P) == H` and settled in 0.25 s |
+| B: maker stops after the trader paid | `recover` cancelled; trader's payment `Failed (InvoiceCancelled)` at once, CKB back |
+| Maker stops before the trader paid | `recover` cancelled the `Open` invoice |
+| C: trader never settles after the maker paid | Running since 20:22 UTC. Expected: the trader's node gives the cWBTC back at about 00:21 UTC (lock 03:02 UTC − 161 min), then `recover --watch` cancels |
+
+- After a payment fails back, both nodes can still list its TLC as `RemoveAckConfirmed` for a while. The docs say that state is safe to remove, so `recover` and `status` ignore it.
+- The trader's own invoice stays `Open` until its 1 h expiry after a failed swap. Harmless, but the trader app should cancel it (P0-6).
+- The success, A, B and step-4 runs were repeated after each code refactor (D15) with identical results.
+- Channels now: CKB trader 810 / maker 90; cWBTC trader 1 / maker 49, which still includes scenario C's held 0.1 cWBTC on the maker's side.
+- Checks: `npm run typecheck`, `npm run lint` and `npm test` (41 of 41) are clean.
+
+Not yet: saving swap state across a crash (O3) and a price source (O4). The swap script keeps the secret `P` in memory only. `recover` covers a maker crash because the maker's node keeps everything it needs, including `P` once its payment succeeds.
 
 ## Broken
 
@@ -63,7 +80,8 @@ Nothing known.
 | Throughput | No trades-per-second figure anywhere | First measurement: one swap takes about 1.1 s end to end (two local nodes, direct channels, one swap at a time). Concurrent swaps not measured yet |
 | "No wrapped assets" | The Cross-Chain Hub swaps "wrapped BTC on CKB" for native BTC on Lightning | Don't claim it; research other paths |
 | Payjoin privacy | Not mentioned in the Fiber or Nervos docs | Research item |
-| Free-option risk | The final-hop TLC expiry is at least about 160 minutes, and Fiber adds at least 4 h of privacy padding (source, not docs). So a trader can delay settling by up to 6 h 40 min with our settings | Short quote windows, spreads and per-trader limits (D4, D13) |
+| Free-option risk | The final-hop TLC expiry is at least about 160 minutes, and Fiber adds at least 4 h of privacy padding (source, not docs). The trader's 1 h invoice expiry doesn't stop a late settle (P0-4 probe). So a trader can delay settling by about 4 h with an honest node, and up to 6 h 40 min with a modified one | Short quote windows, spreads and per-trader limits (D4, D13) |
+| Offline trader mid-swap | Not in the docs. In v0.10.1's source, a payer force-closes the channel if the receiver hasn't released a held payment 160 min before its lock ends | A browser trader who closes the tab after the maker paid makes the maker force-close that trader's cWBTC channel about 4 h later. Needs handling in the trader app (P0-6) |
 | Cross-Chain Hub | Described as in the "prototype verification stage" | Later phase, Testnet only |
 | Browser access to the maker | The docs don't explain how to give our own node a `/wss/` address | Our `fnn` already listens for `/ws/` on port 8228; `/wss/` still needs TLS in front. Open question; see [ARCHITECTURE.md](ARCHITECTURE.md) |
 | Hold invoices in fiber-js | `settleInvoice` exists, but the docs warn about the SDK's pinned invoice type | Verify in fiber-js v0.10.1 |
@@ -71,7 +89,7 @@ Nothing known.
 
 ## Next
 
-Task **P0-4** in [TASKS.md](TASKS.md): the swap's failure paths. Confirm all funds come back when either side stops.
+Finish **P0-4** in [TASKS.md](TASKS.md) when scenario C ends, then **P0-5**: decide storage (O3) and the price source (O4).
 
 ## Hackathon
 

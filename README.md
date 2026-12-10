@@ -118,13 +118,24 @@ bin/fnn-cli --url http://127.0.0.1:8237 channel list_channels
 Both nodes must be running and connected (step 5), with the channels from step 6.
 
 ```bash
-npm install        # dev-only: TypeScript and Node types, for type checking
-npm run typecheck  # tsc --noEmit
-npm test           # the swap's safety checks
+npm install        # dev-only: TypeScript, Node types and Biome
+npm run typecheck  # tsc --noEmit, strict, no unused code
+npm run lint       # Biome: formatting, lint rules, import order (npm run lint:fix applies fixes)
+npm test           # the swap's safety checks and recovery rules
 npm run swap       # one swap: the trader pays 10 CKB for 0.1 cWBTC
 ```
 
 `npm run swap` prints all 8 steps of the swap (see [ARCHITECTURE.md](ARCHITECTURE.md), "Swap flow"), both payment locks, and the channel balances before and after. It exits with an error if any check fails, after cancelling both invoices so nothing stays locked.
+
+### 8. Test a swap that stops part-way
+
+```bash
+STOP_AFTER=5 npm run swap         # stop after step 5 (4 to 7 allowed), as if the process crashed; prints H
+npm run status -- <H>             # where the swap stands on both nodes (add --watch to log changes)
+npm run recover -- <H>            # the maker settles, cancels or waits (add --watch to keep waiting)
+```
+
+`recover` never prints the secret `P`. Run it only when no swap process is still working on that hash.
 
 ## Documents
 

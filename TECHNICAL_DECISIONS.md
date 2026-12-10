@@ -18,7 +18,7 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
 
 ### D4. The trader generates the secret
 - **Why:** The trader settles first and receives the asset they bought. Settling reveals the secret to the maker, so the maker can always claim its side.
-- **Trade-off:** Until the maker's payment expires, the trader can choose whether to complete the swap. That's a free option against the maker. An honest trader's node stops at its invoice's 1 h expiry, but a modified node could wait until the payment's lock ends: **6 h 40 min** with our settings (160 min final expiry + Fiber's 4 h privacy padding; see D13). We limit the risk with short quote windows, spreads and per-trader limits.
+- **Trade-off:** Until the maker's payment expires, the trader can choose whether to complete the swap. That's a free option against the maker. The trader's 1 h invoice expiry doesn't end this: in v0.10.1 a hold invoice that has received its payment can still be settled after it expires (P0-4 probe). An honest trader's node releases the payment after about **4 h**, and a modified node could wait until the lock ends: **6 h 40 min** with our settings (160 min final expiry + Fiber's 4 h privacy padding; see D13). We limit the risk with short quote windows, spreads and per-trader limits.
 - **Source:** https://www.fiber.world/docs/concept/payments/invoice-guide
 
 ### D5. Fiber nodes: `fnn` v0.10.1, version pinned. Native binary locally, Docker on a server
@@ -62,17 +62,47 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
 - **Why:** Fiber's default is blake2b (`ckb_hash`). If the two invoices used different algorithms, the trader could settle one side and the maker couldn't settle the other. Each side's check rejects an invoice that isn't SHA-256. Lightning, through the Cross-Chain Hub, also requires SHA-256.
 - **Sources:** https://www.fiber.world/docs/concept/payments/invoice-guide, https://www.fiber.world/docs/res/cross-chain-htlc
 
-### D13. Lock times: 12 h / 160 min final expiry, every payment capped with `tlc_expiry_limit`
+### D13. Lock times: 13 h / 160 min final expiry, every payment capped with `tlc_expiry_limit`
 - **Why:** The docs' Cross-Chain Hub rule is that the outgoing lock is at most half the time left on the incoming side. Fiber adds a random privacy padding of at least 4 h to every lock, up to 14 days in total by default. We found this in its source, not the docs, after measuring 5 to 7 day locks. So both payers cap their locks.
+- **The maker's deadline:** the receiving node gives a held payment back 161 min before its lock ends, and in v0.10.1 the invoice expiry no longer applies once a payment has arrived (source, confirmed by the P0-4 probe). So the deadline is the incoming lock minus a **3 h margin**, or the invoice expiry if that's earlier (the docs' rule, kept because it costs nothing).
 - **Numbers:**
-  - The trader's CKB payment is locked for 16 h (12 h + 4 h).
-  - The maker's cWBTC payment is locked for 6 h 40 min (160 min + 4 h), capped at half of the maker's remaining time (about 8 h).
+  - The trader's CKB payment is locked for 17 h (13 h + 4 h). The maker's deadline is 14 h.
+  - The maker's cWBTC payment is locked for 6 h 40 min (160 min + 4 h), capped at half the maker's deadline (7 h).
   - Both were measured on Testnet and repeat exactly.
-- **Trade-off:** if a swap fails, the trader's CKB is locked for up to 16 h. That's the minimum that satisfies the half rule with 1 h 20 min to spare, given the 4 h padding.
+- **Changed in P0-4:** from 12 h / 16 h. With the release margin, 12 h left the maker 390 min of half-time against the 400 min it needs.
+- **Trade-off:** if a swap fails and the maker doesn't cancel, the trader's CKB comes back after about 14 h 19 min, with 17 h the worst case. That's the minimum that satisfies the half rule, with 20 min to spare.
 - **Sources:**
   - https://www.fiber.world/docs/res/cross-chain-htlc
   - https://www.fiber.world/docs/api-reference/payments/payment
-  - Fiber v0.10.1 source: `graph.rs` (`rand_tlc_expiry_delta`) and `channel.rs` (`hold_expire_at`)
+  - Fiber v0.10.1 source: `graph.rs` (`rand_tlc_expiry_delta`); `network.rs` (`timeout_hold_tlc`); `channel.rs` (`maintain_expiring_received_tlcs`); `config.rs` (`MIN_TLC_EXPIRY_DELTA`)
+
+### D14. After a crash, the maker settles, cancels or waits, decided from its own node's state
+- **Why:** A swap can stop at any step. The maker's node records everything needed: its invoice status, its outgoing payment's status, and the secret `P` if that payment succeeded. `recoveryAction` (`swap/recovery.ts`) maps that state to one action, as the docs' Cross-Chain Hub does with its order states.
+- **Rules:**
+  - Settle only after checking `sha256(P) == H`.
+  - Cancel only if the maker never paid out, or its payment is `Failed` and no outbound TLC with `H` is left. The docs define `Failed` as "no unresolved issued TLC".
+  - Never act on a state our swap order can't produce; alert instead.
+- **Trade-off:** `recover` must not run while a swap process is still working on the same hash. P0-6's state machine replaces that manual rule.
+- **Sources:**
+  - https://www.fiber.world/docs/res/cross-chain-htlc
+  - https://www.fiber.world/docs/concept/payments/payment-lifecycle
+- **Decided:** 2026-12-10, during P0-4.
+
+### D15. Code layout and checks: one job per file, Biome for format and lint
+- **Layout:** files are grouped by layer (ARCHITECTURE.md, "Swap service"):
+  - entry points (`run-swap`, `recover`, `status`) call the roles;
+  - roles (`maker`, `trader`) do one swap step per function and print nothing;
+  - data access (`fiber`, `channels`) wraps the node calls;
+  - `rpc` is the transport;
+  - logic (`checks`, `timing`, `recovery`, `asset`, `format`, `hex`) is pure and tested without a node.
+- **Size rule:** a code file over 150 lines is reviewed for parts that can become reusable modules, split only along real responsibilities. Accepted exception: `run-swap.ts` (about 200 lines, mostly the printed 8-step walkthrough), kept whole on 2026-12-10. Revisit in P0-7, which needs the same step sequence without printing.
+- **Checks:**
+  - `npm run typecheck` runs `tsc` with `strict`, `noUnusedLocals` and `noUnusedParameters`.
+  - `npm run lint` runs Biome 2.6.10 (`biome check`: format, recommended lint rules, import order); `npm run lint:fix` applies its safe fixes.
+  - `npm test` runs the tests.
+- **Biome:** one dev-only dependency, pinned exactly as its docs recommend. It replaces ESLint plus Prettier, which would mean several packages and configs. It checks `swap/**/*.ts` and the root JSON files; the hand-written Markdown docs are left out.
+- **Sources:** https://biomejs.dev/guides/getting-started/
+- **Decided:** 2026-12-10, by Felix, during P0-4.
 
 ## Open decisions
 

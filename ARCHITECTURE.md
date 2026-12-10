@@ -44,12 +44,23 @@
 
 It will be written in TypeScript (decision D11). The swap protocol already exists as a script, and the service will reuse its modules:
 
-| File | Job |
-|---|---|
-| `swap/rpc.ts` | JSON-RPC client for a Fiber node. Throws on every error, so a failed call never looks like an empty result |
-| `swap/checks.ts` | The swap's safety checks, as pure functions: invoice checks, the maker's deadline and lock cap, preimage check |
-| `swap/checks.test.ts` | Tests for every check, using real `parse_invoice` output as fixtures |
-| `swap/run-swap.ts` | Runs one full swap between the local maker and trader nodes, playing both roles |
+| File | Layer | Job |
+|---|---|---|
+| `swap/run-swap.ts` | Entry point | Runs one full swap between the local nodes by calling the trader's and the maker's steps in order, and prints them. `STOP_AFTER=4…7` stops it after that step, like a crash |
+| `swap/recover.ts` | Entry point | The maker's routine after a crash: reads its node, then settles, cancels or waits |
+| `swap/status.ts` | Entry point | One line showing where a swap stands on both nodes; read-only |
+| `swap/maker.ts` | Role | The maker's steps 3, 4, 6 and 8, each returning what it learned. The swap service (P0-6) builds on these |
+| `swap/trader.ts` | Role | The trader's steps 2, 5 and 7. The browser app will do them through fiber-js |
+| `swap/fiber.ts` | Data access | The two nodes; invoice and payment queries ("not found" becomes `null`); settle, cancel and the waits |
+| `swap/channels.ts` | Data access | Channel queries: the CKB/cWBTC channel pair, finding a swap's TLC |
+| `swap/rpc.ts` | Transport | JSON-RPC client. Throws on every error, so a failed call never looks like an empty result |
+| `swap/checks.ts` | Logic | What each side checks before acting: the other side's invoice, the learned secret |
+| `swap/timing.ts` | Logic | Lock times: our settings (D13), the maker's deadline, the half-time cap |
+| `swap/recovery.ts` | Logic | What the maker does after a crash (`recoveryAction`) |
+| `swap/asset.ts`, `format.ts`, `hex.ts` | Logic | cWBTC's script and 8-decimal units; amounts and minutes for people; RPC hex |
+| `swap/*.test.ts` | Tests | One file per logic module, with real `parse_invoice` output as fixtures |
+
+Imports flow one way: entry points → roles → data access → transport, and every layer may use the logic modules. The logic modules never call a node, so they're tested without one.
 
 ### 3. Trader app
 - A web app that connects a CKB wallet through CCC (for example JoyID).
@@ -82,16 +93,39 @@ This order follows the docs' Cross-Chain Hub, which does the same job as our mak
 |---|---|---|---|
 | 1 | Trader | Secret `P` (32 random bytes) and `H = sha256(P)` | — |
 | 2 | Trader | Hold invoice for the cWBTC, `payment_hash = H`, `hash_algorithm = sha256`, final expiry 160 min, expiry 1 h | `new_invoice` |
-| 3 | Maker | Checks it: amount, cWBTC script, `H`, SHA-256, payee, final expiry at most 240 min, not about to expire | `parse_invoice` |
-| 4 | Maker | Hold invoice for the CKB, same `H`, SHA-256, final expiry 12 h, expiry 16 h | `new_invoice` |
-| 5 | Trader | Checks it the same way, then pays with `tlc_expiry_limit` 16 h 10 min. The maker's invoice → `Received` | `parse_invoice`, `send_payment` |
-| 6 | Maker | Works out its deadline (the earlier of its invoice expiry and the incoming lock), pays the trader's invoice with `tlc_expiry_limit` = half the time left, then checks the real outgoing lock. The trader's invoice → `Received` | `list_channels`, `send_payment` |
+| 3 | Maker | Checks it: amount, cWBTC script, `H`, SHA-256, payee, final expiry at most 180 min, not about to expire | `parse_invoice` |
+| 4 | Maker | Hold invoice for the CKB, same `H`, SHA-256, final expiry 13 h, expiry 17 h | `new_invoice` |
+| 5 | Trader | Checks it the same way, then pays with `tlc_expiry_limit` 17 h 10 min. The maker's invoice → `Received` | `parse_invoice`, `send_payment` |
+| 6 | Maker | Works out its deadline (the earlier of its invoice expiry and the incoming lock minus 3 h), pays the trader's invoice with `tlc_expiry_limit` = half the time left, then checks the real outgoing lock. The trader's invoice → `Received` | `list_channels`, `send_payment` |
 | 7 | Trader | Settles with `P` and receives the cWBTC. The maker's payment → `Success`, carrying `P` | `settle_invoice`, `get_payment` |
 | 8 | Maker | Checks `sha256(P) == H`, then settles and receives the CKB | `settle_invoice` |
 
 On Testnet a swap takes about **1.1 seconds** from step 1 to step 8 (both nodes on one Mac, direct channels).
 
-**If either side stops** before `P` is revealed, the receivers call `cancel_invoice`, or the holds time out. Either way the held payments go back to their senders, so no one ends up with both assets. The script cancels both invoices if any check fails before step 7.
+### If a swap stops part-way (P0-4)
+
+Nobody can take both assets: the maker pays out only after the trader's CKB is held, and the trader can take the cWBTC only by revealing `P`, which lets the maker take the CKB. What's left is giving held funds back quickly. `npm run recover -- <H> [--watch]` is the maker's routine after a crash, modelled on the Cross-Chain Hub's order states:
+
+| Maker's invoice | Maker's payment | Action |
+|---|---|---|
+| `Received` | `Success` (so its node has `P`) | Check `sha256(P) == H`, then settle |
+| `Received` | none, or `Failed` with no outbound TLC left | Cancel: the CKB goes back to the trader at once |
+| `Received` | `Created` / `Inflight` | Wait: the trader may still settle |
+| `Open` | none | Cancel, so the invoice can't be paid later |
+| `Paid`, `Cancelled`, `Expired` | matching | Done |
+| anything else | | Alert: a state our order never produces |
+
+Cancelling after `Failed` is safe because the docs define `Failed` as "no unresolved issued TLC" (Payment Lifecycle). The docs don't say whether the Cross-Chain Hub cancels its own incoming invoice in that case.
+
+| # | Who stops, and when | Result on Testnet |
+|---|---|---|
+| A | Maker, after the trader settled (`STOP_AFTER=7`) | `recover` settled in 0.25 s; balances moved as in a normal swap |
+| B | Maker, after the trader paid (`STOP_AFTER=5`) | `recover` cancelled; the trader's payment → `Failed (InvoiceCancelled)`, its CKB back at once |
+| — | Maker, before the trader paid (`STOP_AFTER=4`) | `recover` cancelled the `Open` invoice |
+| C | Trader, after the maker paid; never settles (`STOP_AFTER=6`) | Running: see PROJECT_STATE |
+| D | A check fails before anyone settles | `run-swap.ts` cancels both invoices (P0-3 run 2) |
+
+**Offline nodes.** A node only releases held payments while it runs. If the receiver of a held payment is offline when the lock is 160 min from ending, the payer's node force-closes the channel on-chain (v0.10.1 source, `force_close_expiring_offered_tlcs`). For a browser trader who closes the tab mid-swap, that means the maker force-closes the trader's cWBTC channel about 4 h later.
 
 ### The hash must be SHA-256 on both invoices
 
@@ -103,14 +137,19 @@ The danger is that the trader waits until the maker can no longer settle its CKB
 
 How long a payment stays locked isn't just the invoice's final expiry:
 - **Privacy padding.** The payer's node adds a random padding of 1 to *n* times 4 hours (Fiber v0.10.1 source, `graph.rs`; not in the docs). It's bounded by the payment's `tlc_expiry_limit`, which defaults to 14 days. Our first runs without a limit measured locks of **5 to 7 days**. With a limit under final expiry + 8 h, the padding is exactly 4 h.
-- **The hold ends at the invoice's expiry.** A node releases a held payment at the earlier of its invoice's expiry and the payment's lock (v0.10.1 source, `channel.rs`). So the maker's deadline is the earlier of the two.
+- **The receiver gives a held payment back 161 min before its lock ends, not at the invoice's expiry.** The Hold Invoice page says the hold ends at "the invoice's expiry time and the TLC's own expiry — whichever comes first". In v0.10.1 the invoice expiry stops applying once the payment has arrived (`network.rs`, `timeout_hold_tlc`). Our P0-4 probe confirmed it: 90 s after a 2-minute hold invoice expired, it was still `Received`, still held, and `settle_invoice` was accepted. The receiving node fails a held payment once its lock is less than 160 min + one 60 s check from ending (`channel.rs`, `maintain_expiring_received_tlcs`; 160 min is 2/3 of a 4 h epoch).
+- So the **maker's deadline** is the earlier of its invoice expiry and the incoming lock minus a 3 h margin (161 min plus slack), and the outgoing cap is half of that.
 
-| Payment | Final expiry | Padding | Lock | Capped by |
-|---|---|---|---|---|
-| Trader → maker (CKB) | 12 h | 4 h | **16 h** | the trader's `tlc_expiry_limit` of 16 h 10 min |
-| Maker → trader (cWBTC) | 160 min (the minimum) | 4 h | **6 h 40 min** | the maker's `tlc_expiry_limit`: half its remaining time, about 8 h |
+| Payment | Final expiry | Padding | Lock | Released by the receiver after | Capped by |
+|---|---|---|---|---|---|
+| Trader → maker (CKB) | 13 h | 4 h | **17 h** | about 14 h 19 min | the trader's `tlc_expiry_limit` of 17 h 10 min |
+| Maker → trader (cWBTC) | 160 min (the minimum) | 4 h | **6 h 40 min** | about 3 h 59 min | the maker's `tlc_expiry_limit`: half its 14 h deadline, 7 h |
 
-Measured on Testnet: 960.0 and 400.0 minutes, the same on every run. If a swap fails, the trader's CKB can be locked for up to 16 h and the maker's cWBTC for up to 6 h 40 min.
+Measured on Testnet: 1,020.0 and 400.0 minutes, a 840-minute maker deadline and a 419-minute cap, the same on every run.
+
+What this means if a swap fails:
+- If the maker doesn't run `recover`, the trader's CKB comes back after about 14 h 19 min.
+- The trader can still settle the cWBTC until its own node releases it, about 4 h after the maker paid, even though its invoice expired after 1 h. A trader running a modified node could hold out until the lock ends, 6 h 40 min. The maker's deadline covers both, since it learns `P` at the latest by 6 h 40 min and can settle until 14 h.
 
 ## Channels and liquidity
 
@@ -143,4 +182,11 @@ Measured on Testnet: 960.0 and 400.0 minutes, the same on every run. If a swap f
 - Cross-Chain Hub (swap order, Expiry Cascade, Preimage Verification): https://www.fiber.world/docs/res/cross-chain-htlc
 - Payment RPC (`send_payment`: `final_tlc_expiry_delta`, `tlc_expiry_limit`; `get_payment`): https://www.fiber.world/docs/api-reference/payments/payment
 - Invoice RPC (`new_invoice`, `parse_invoice`, `hash_algorithm`): https://www.fiber.world/docs/api-reference/payments/invoice
-- Not in the docs, read from Fiber's source at tag v0.10.1: the privacy padding on locks (`crates/fiber-lib/src/fiber/graph.rs`, `rand_tlc_expiry_delta`) and when a held payment is released (`crates/fiber-lib/src/fiber/channel.rs`, `hold_expire_at`)
+- Payment Lifecycle (`Failed` means no unresolved TLC): https://www.fiber.world/docs/concept/payments/payment-lifecycle
+- Not in the docs, read from Fiber's source at tag v0.10.1 (`crates/fiber-lib/src/fiber/`):
+  - the privacy padding on locks: `graph.rs`, `rand_tlc_expiry_delta`;
+  - a received hold no longer expires with its invoice: `network.rs`, `timeout_hold_tlc` and `settle_invoice`;
+  - the receiver fails a held payment 160 min + 60 s before its lock ends: `channel.rs`, `maintain_expiring_received_tlcs`;
+  - the payer force-closes at 160 min: `channel.rs`, `force_close_expiring_offered_tlcs`;
+  - 160 min = 2/3 of a 4 h epoch: `config.rs`, `MIN_TLC_EXPIRY_DELTA`.
+  Where the source and the docs disagree, we follow what the source and our probes show, and keep the stricter rule where it costs nothing.
