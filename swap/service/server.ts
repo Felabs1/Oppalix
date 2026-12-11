@@ -6,11 +6,13 @@
 //   POST /quotes             { traderPubkey, maxCkb }      -> a quote, with the maker's pubkey
 //   POST /swaps              { quoteId, traderInvoice }    -> paymentHash, makerInvoice, payByMs
 //   GET  /swaps/<paymentHash>                              -> where the swap stands
+//   POST /cwbtc-channels     { traderPubkey }               -> temporaryChannelId, cwbtc (W6)
 //
 // Amounts are whole base units written as decimal strings ("1000000000" = 10 CKB).
 // Errors come back as { error } with 400, 404, 409, 410 or 503 (see service.ts).
 
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { openCwbtcChannel } from "./cwbtc-channel.ts";
 import { requestQuote, ServiceError, startService, startSwap, swapStatus } from "./service.ts";
 
 const HOST = "127.0.0.1";
@@ -65,6 +67,11 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const quoteId = field(body, "quoteId", /^[0-9a-f-]{36}$/, "a quote id");
     const traderInvoice = field(body, "traderInvoice", /^fibt[0-9a-z]{20,}$/, "a Testnet invoice address (fibt…)");
     return send(res, 200, await startSwap(quoteId, traderInvoice));
+  }
+  if (req.method === "POST" && path === "/cwbtc-channels") {
+    const body = await readJson(req);
+    const traderPubkey = field(body, "traderPubkey", PUBKEY, "a node pubkey (66 hex characters)");
+    return send(res, 200, await openCwbtcChannel(traderPubkey));
   }
   const hash = path.startsWith("/swaps/") ? path.slice("/swaps/".length) : "";
   if (req.method === "GET" && HASH.test(hash)) return send(res, 200, swapStatus(hash));

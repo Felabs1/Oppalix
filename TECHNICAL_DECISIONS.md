@@ -309,7 +309,7 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
 ### D24. A browser trader's channels: the wallet funds the CKB channel, and the browser node's own key pays the cWBTC reserve
 - **What:**
   - **CKB channel:** the browser opens it to the maker with external funding, so the wallet (JoyID) signs and keeps its key (D7). At least 200 CKB: 100 spendable and the 100 CKB reserve.
-  - **cWBTC channel:** once the CKB channel is ready, the maker opens a private cWBTC channel to the trader, capped per trader. The browser accepts it with 0 cWBTC and the wallet's lock as its shutdown script.
+  - **cWBTC channel:** once the CKB channel is ready, the maker opens a private cWBTC channel to the trader, capped at 0.001 cWBTC per trader (W6), one per trader. The browser accepts it with 0 cWBTC and the wallet's lock as its shutdown script.
   - **Its 185 CKB reserve:** accepting a cWBTC channel takes 185 CKB from the accepting node's own key. So the wallet first sends 260 CKB to the browser node's CKB address in one ordinary transfer (W5): the 185 CKB reserve, a little more because the JoyID shutdown script's args are 2 bytes longer than a standard lock's, and a change cell of at least 61 CKB.
   - **The browser node's CKB key** is made once with `randomSecretKey()`, stored next to the node key, and passed on every start.
 - **Why:**

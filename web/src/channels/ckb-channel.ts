@@ -3,8 +3,8 @@
 // its 100 CKB reserve, as in P0-2. Steps from https://www.fiber.world/docs/build/sdk/wasm-node:
 // connect to the peer, open with external funding, have the wallet sign, then submit.
 import type { Channel, Fiber, OpenChannelWithExternalFundingResult } from "@nervosnetwork/fiber-js";
+import { connectToMaker, MAKER } from "../fiber/maker.ts";
 import type { FundingLock } from "../wallet/funding.ts";
-import { connectToMaker, MAKER } from "./maker.ts";
 
 /** 100 CKB to spend plus the channel's 100 CKB reserve (D24). */
 export const MIN_CHANNEL_CKB = 200n;

@@ -4,6 +4,7 @@
 // where that check passes (D23).
 // https://www.fiber.world/docs/build/sdk/wasm-node
 import { CkbChannelPanel } from "./CkbChannelPanel.tsx";
+import { CwbtcChannelPanel } from "./CwbtcChannelPanel.tsx";
 import { NodeStatus } from "./NodeStatus.tsx";
 import { NodeTopUp } from "./NodeTopUp.tsx";
 import { UseChromeNotice } from "./UseChromeNotice.tsx";
@@ -20,6 +21,7 @@ export function App() {
         <WalletStatus />
         <CkbChannelPanel />
         <NodeTopUp />
+        <CwbtcChannelPanel />
       </main>
     </WalletProvider>
   );

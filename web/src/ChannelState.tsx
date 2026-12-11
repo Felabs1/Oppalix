@@ -4,7 +4,7 @@ import { ccc } from "@ckb-ccc/connector-react";
 import type { Channel } from "@nervosnetwork/fiber-js";
 import { useEffect, useState } from "react";
 import { CancelOpening } from "./CancelOpening.tsx";
-import { fundingTxStatus } from "./fiber/funding-status.ts";
+import { fundingTxStatus } from "./channels/funding-status.ts";
 
 const CHECK_MS = 10_000;
 const ckbOf = (shannons: string) => ccc.fixedPointToString(BigInt(shannons));

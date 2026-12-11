@@ -5,7 +5,7 @@ import { ccc } from "@ckb-ccc/connector-react";
 import type { Channel, CkbJsonRpcTransaction } from "@nervosnetwork/fiber-js";
 import { useCallback, useEffect, useState } from "react";
 import { ChannelState } from "./ChannelState.tsx";
-import { findCkbChannel, MIN_CHANNEL_CKB, parseChannelCkb, prepareCkbChannel } from "./fiber/ckb-channel.ts";
+import { findCkbChannel, MIN_CHANNEL_CKB, parseChannelCkb, prepareCkbChannel } from "./channels/ckb-channel.ts";
 import { startNode } from "./fiber/node.ts";
 import { messageOf } from "./message-of.ts";
 import { signFundingTx, walletFundingLock } from "./wallet/funding.ts";
