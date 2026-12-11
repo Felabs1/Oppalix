@@ -17,3 +17,6 @@ node_modules/
 
 # The swap service log (D16): swap state for this machine only
 data/
+
+# The web app's build output (npm --prefix web run build)
+web/dist/

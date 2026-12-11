@@ -147,9 +147,93 @@ After the step-6 fix, with `--bursts 50,125 --held 126`, then `--held 126` again
 
 - Channels now: CKB trader 104.98 / maker 795.02; cWBTC trader 1.5000195 / maker 48.4999805. No TLCs held.
 
+**P1-3 S1: can a trader accept a cWBTC channel without CKB of its own?** Tested 2026-12-11 on Testnet with the native nodes, from a scratchpad script (not in the repo). No: the accepting side always pays its reserve. Felix chose option A (D24).
+
+- **The test:** the maker opened a one-way, private 1 cWBTC channel to the trader. The trader accepted with funding 0 and the maker's lock as its shutdown script, standing in for a wallet. Then the maker closed it cooperatively.
+
+| Check | Result |
+|---|---|
+| Open, then `ChannelReady` on both nodes | after 89 s; both report one-way and private |
+| Funding transaction `0x7c5c2145…` | channel cell 370 CKB + 1 cWBTC. **The trader put in 185 CKB** (98,814.99999 → 98,629.99999), like the maker |
+| Close, started by the maker | committed after 113 s (`0xbb4e97a2…`) |
+| Where the trader's side went | 185 CKB to the shutdown script the trader named, not to its node key |
+| Where the maker's side went | 1 cWBTC + 184.99999225 CKB back to the maker; the maker paid the closing fee |
+| Swap over the one-way channel | skipped: the premise failed, and with two cWBTC channels between the same nodes the service would use whichever it finds first |
+
+- **The docs disagree.** The one-way channel page says the acceptor "does not contribute any funds". In the source, `accept_channel` (`network.rs`) always adds the acceptor's reserve, at v0.10.1 and v0.11.0-rc2.
+- **Also found (fiber-js v0.10.1 source, `wasm-lib.rs`):** without `ckbSecretKey`, the browser node makes a new random CKB key on every start and doesn't keep it. Under D24 the app stores its own.
+- **Side effect:** the trader's 185 CKB reserve now sits at the maker's address. Both are our test keys.
+- The original channels are unchanged: CKB trader 104.98 / maker 795.02; cWBTC trader 1.5000195 / maker 48.4999805.
+
+**P1-3 W1: the `web/` scaffold.** Done 2026-12-11.
+
+- **What it is:** Vite 8.4.2, React 19.3.1 and TypeScript, in `web/` with its own `package.json`. Six packages are pinned exactly; with their dependencies that's 49 packages and 43 MB, installed without install scripts. The root `typecheck` and `lint` now cover `web/`.
+- **Isolation:** the dev and preview servers send the docs' entry headers on every page: `Document-Isolation-Policy: isolate-and-credentialless` and `Cross-Origin-Resource-Policy: cross-origin`. The app checks `crossOriginIsolated` first and shows a "use Chrome or Edge" notice where it's false (D23).
+
+| Check | Result |
+|---|---|
+| Headless Chrome 158, fresh profile | isolated: the app screen shows |
+| The Claude app's built-in browser (Chromium 156) | both headers arrive and the page is a secure context, but it isn't isolated, so the notice shows. Browser tests from W2 on use real Chrome |
+| Production build | 219 kB of JavaScript, 69 kB gzipped |
+| Typecheck, lint, tests | pass; 70 of 70 tests |
+
+**P1-3 W2: the browser Fiber node.** Done 2026-12-11. The page starts fiber-js 0.10.1 and connects it to our maker.
+
+- **Package:** `@nervosnetwork/fiber-js` 0.10.1, pinned, installed without install scripts. The app now has 58 packages, 79 MB.
+- **Config:** `web/public/fiber-testnet.yml` is the native trader's v0.10.1 Testnet template, changed for a browser:
+  - no announced address and no bootnodes (theirs are `/tcp/`, which a browser can't dial);
+  - nothing accepted automatically: `auto_accept_channel_ckb_funding_amount: 0`, and cWBTC has no `auto_accept_amount` (source: `config.rs`, `contracts.rs`).
+- **Keys (D24):** the node key and the CKB key are made once with `randomSecretKey()` and stored in the site's local storage, unencrypted for now. The database prefix is `oppalix-testnet`.
+- **One tab at a time:** a Web Lock stops a second tab from opening the same node database, which the docs warn against.
+- **The maker:** its pubkey is built into the app. The app dials `/ip4/127.0.0.1/tcp/8228/ws` and only counts the maker as connected once the node's peer list shows that pubkey.
+
+| Check (headless Chrome 158, throwaway profile) | Result |
+|---|---|
+| Start | version 0.10.1, build `d9b6bbd` (the npm package's commit) |
+| Connected to the maker | after 3 to 4 s |
+| Reload | same node ID; the database was reused |
+| A second tab | refuses: "Oppalix is already open in another tab"; the first stays connected |
+| The community example's `initSync` patch | not needed: npm 0.10.1 doesn't contain the patched line, and only logs a harmless deprecation warning |
+| CKB RPC from the page | `testnet.ckbapp.dev` and `testnet.ckb.dev` both allow any origin (CORS `*`) |
+| Production build | 16.8 MB of JavaScript, 7.5 MB gzipped: fiber-js inlines its WASM. For P1-7: the docs suggest loading the node lazily |
+| Typecheck, lint, tests | pass; 75 of 75 tests (5 new, for the keys) |
+
+**P1-3 W3: wallet connection through CCC.** Done 2026-12-11.
+
+- **Package:** `@ckb-ccc/connector-react` 2.3.1, pinned. It brings in 313 more packages, including libp2p for CCC's relay feature, which we hide. The app now has 371 packages, 297 MB on disk; the main bundle grew by about 1 MB.
+- **npm audit:** 22 high and 3 low findings.
+  - All 22 high trace back to one advisory in `ws` (a memory-exhaustion DoS), a Node.js WebSocket library pulled in through `ethers`. `ethers` swaps it for the browser's own WebSocket in browser builds, so it shouldn't reach traders.
+  - The 3 low are one `elliptic` advisory, under JoyID's SDK.
+  - npm's only fix is downgrading the connector to 1.1.9, so we don't apply it.
+- **Setup:** Testnet only (D2), JoyID only, following the Nervos docs' CCC React example. The Provider's options come from the package's types.
+
+| Check | Result |
+|---|---|
+| Headless Chrome: page, node, maker | still isolated; connected after 4 s |
+| Wallet picker | offers exactly one wallet: "JoyID Passkey" |
+| Connecting a real JoyID wallet | works: Felix connected his JoyID in his own Chrome, and the page showed its Testnet address and CKB balance |
+| Typecheck, lint, tests, build | pass; 75 of 75 tests |
+
+**P1-3 W4: the CKB channel, funded and signed by JoyID.** Done 2026-12-11, on the third attempt (D25).
+
+- **Flow** (fiber.world External Funding): the browser node calls `openChannelWithExternalFunding` with the wallet's lock as funding lock and shutdown script; JoyID signs the witnesses in its own click (popups need a click); the app checks the hash is unchanged, then calls `submitSignedFundingTx`.
+- **Maker side:** it auto-accepts CKB channels from 100 CKB of spendable funding and adds its own 100 CKB reserve (`node_info`), so the app asks for at least 200 CKB.
+- **First Testnet attempt, 17:27 UTC:** channel `0xfcdeadd4…6215`. JoyID signed and the transaction was submitted, but CKB rejected funding transaction `0x48663f92…48b4`: "Resolve failed Unknown(OutPoint(0x4a596d31…ffb4d9 index 1))". That cell dep was JoyID's contract cell as listed in CCC 2.3.1, already spent: JoyID upgrades its contract cells in place (type-id). Nothing left Felix's wallet, but the opening is stuck in `AwaitingChannelReady`, and the maker re-sends the transaction every minute.
+- **Fix:** `walletFundingLock` now resolves JoyID's cell deps through their type-id (`client.getCellDeps`) and checks each one is live before anything is signed. Checked from Node: CCC's five built-in deps resolve to five live cells, two of them different from the built-in list.
+- **New:** while a channel isn't ready, the page asks CKB about the funding transaction every 10 s, using the same RPC node as the browser's Fiber node (a node only remembers transactions it rejected itself). If CKB rejected it, the page shows why and offers "Cancel this opening": one JoyID-signed transaction that moves all the wallet's plain CKB cells back to its own address, which spends the funding inputs.
+- **Second bug, found when Felix saw no cancel button:** CCC's `getTransaction` can't report a rejection. CKB sends the transaction body only for pending, proposed or committed transactions (ckb `rpc/README.md`, `get_transaction`), and CCC 2.3.1 returns `undefined` without one (`transactionResponseTo`). The page now calls `get_transaction` directly, status only; checked from the isolated page in headless Chrome: `rejected`, with CKB's reason.
+- **Clearing the stuck opening: done, 20:00 UTC.** After `submitSignedFundingTx`, `abandonChannel` can't cancel an opening. The docs' recovery is to spend one of the funding inputs in another wallet transaction. Felix's "Cancel this opening" transaction `0x43d2a2cc…fc8b` moved his two plain cells (17,933.96 CKB) back to his address for a 0.0002968 CKB fee and was committed in block 23,355,334; his 16 token cells were untouched. A few seconds later the maker marked the opening `Closed` / `FUNDING_ABORTED`: "Funding input spent by another committed transaction". Fiber v0.10.1 only aborts once a watched funding input is spent by a committed transaction (`tx_tracing_actor.rs`, source). A failed opening shows only with `list_channels` `only_pending`, not `include_closed` (RPC docs).
+- **Found while reading the funding code: the retry would likely be rejected on fee.** Fiber sizes the fee for a standard 65-byte signature (`secp_sighash_placeholder_witness`, v0.10.1 `funding_tx.rs`), at a default 1,000 shannons/KB (`DEFAULT_FEE_RATE`, source). That is exactly CKB's minimum on both Testnet nodes (`tx_pool_info`), below which CKB rejects with -1104 (ckb `rpc/README.md`). Measured on the cancel transaction: JoyID's signature takes 347 bytes, 282 more than Fiber allows for, so a JoyID-signed funding transaction would fall below the minimum. CKB's minimum-fee check uses plain size, not the cycles-based weight (source: `tx-pool/src/util.rs`, `check_tx_fee`); the cancel transaction used 6,756,509 cycles.
+- **Fee fix, two parts (Felix approved):** (1) the app asks Fiber for `funding_fee_rate` 3,000 shannons/KB, three times the minimum, which covers JoyID's extra 282 bytes for any funding transaction over 141 bytes and adds about 0.00002 CKB. (2) After JoyID signs, `checkFundingFee` works out the real fee against CKB's minimum for the transaction's size, counting 85 bytes for every witness the maker hasn't signed yet; if it's short, or anything else fails before submitting, the app calls `abandonChannel` (allowed until submission) and shows why. Checked in Node on the committed cancel transaction: it passes, and a copy paying Fiber's default 549 shannons is refused.
+- **Second attempt, 20:13 UTC: failed before signing, nothing left Felix's wallet.** The maker had two openings from the browser 56 s apart: `0x84449473…` at 20:12:15, which it funded with its only plain cell (`0x7c5c2145…:2`, 99,653.99 CKB) and which then stalled at "collaboration completed"; and `0x095c601a…` at 20:13:11, which it couldn't fund ("capacity not enough: need more capacity, value=100.0") and aborted. The cell was live on chain and not spent in either Testnet node's pool, which leaves Fiber's in-memory hold as the only reason its picker skips a cell (`held_cells.rs`, source). The browser's 5-minute external-funding timeout didn't release it; the accepting maker waits up to `funding_timeout_seconds`, 1 day by default (config reference). Why the first opening stalled on the browser side is not known yet.
+- **Unblocked, 20:36:51 UTC (Felix approved):** abandoned `0x84449473…` on the maker with `abandon_channel`; it now shows `Closed` / `FUNDING_ABORTED`. Whether the cell is free shows only at the next opening (the release is logged at debug level only).
+- **Gaps this exposed:** the maker has a single plain cell, so one stuck opening blocks every trader; it auto-accepts any CKB channel and can hold its cell for a day, which anyone could use to lock its CKB; the app doesn't cancel a half-finished opening before starting another.
+- **Stale wallet balance, fixed and seen working (Felix approved):** the page read the wallet's balance once, when it connected (`WalletStatus.tsx`, from W3), so after funding it still showed 17,933.9640198 CKB. It's now read again every 10 s, like the funding status, which also covers the cancel button and W5's transfer to the browser node's key. Felix's page then showed 17,733.96400138 CKB, matching the chain.
+- **Third attempt: done, 20:40:02 UTC.** Channel `0x83dec1eb…` is `ChannelReady` on the maker, 100 CKB spendable for Felix. Funding transaction `0x8593f487…61cc7`, committed in block 23,355,656: inputs Felix's JoyID cell (17,933.96 CKB) and the maker's freed cell `0x7c5c2145…:2`; outputs a 300 CKB channel cell, Felix's change 17,733.964 CKB and the maker's change. 1,179 bytes, fee 2,691 shannons (2,282 per KB). The fee equals 3,000 × 897 bytes: Fiber priced it with a standard signature, so its default rate would have paid 897 shannons, under CKB's 1,179 minimum. This proves both the fee problem and the fix. The abandon freed the maker's cell.
+
 ## Broken
 
-Nothing known.
+- Why the browser's first opening at 20:12:15 stalled after "collaboration completed" is unknown (see W4). Its console log is gone; the successful third attempt's log gives the normal order to compare a future stall against: "Trying to open a channel with external funding", the browser node's CKB lookups, JoyID signing, `submitSignedFundingTx`, then "is now ready".
 
 ## Known gaps and risks, from the docs review
 
@@ -174,7 +258,9 @@ P0 is done. P1-1 is done (2026-12-11): the web app uses Vite + React + TypeScrip
 
 P1-2 is done (2026-12-11): the browser trader uses an ordinary invoice, and only the maker keeps a hold invoice (D3).
 
-Next: **P1-3**, the trader web app. See [TASKS.md](TASKS.md).
+P1-3, the trader web app, has started (2026-12-11). Felix approved the plan: Chromium only and buying cWBTC only (D23). Step S1 showed a trader must pay its own 185 CKB reserve to accept a cWBTC channel, so the browser node's own key pays it, topped up from the wallet (D24).
+
+W1, the `web/` scaffold, and W2, the browser Fiber node connecting to our maker, are done. W3, the JoyID wallet connection, is done too. **P1-3 W4**, the CKB channel with external funding, is done: Felix's 200 CKB channel was ready on Testnet at 20:40 UTC, after fixing stale JoyID contract cells, a missing rejected status, and a funding fee too low for JoyID's signature (D25). Before W5, W4's gaps need a decision: the maker's single cell, its 1-day funding timeout, the app starting a new opening over a half-finished one, and why one opening stalled in the browser. See [TASKS.md](TASKS.md).
 
 ## Hackathon
 

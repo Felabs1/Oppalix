@@ -51,6 +51,7 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
 
 ### D7. Browser trader app: fiber-js plus a CCC wallet with external funding
 - **Why:** Traders install nothing. The docs advise using an external wallet such as JoyID, not handing the wallet key to the browser node. External funding lets the wallet sign the channel funding transaction.
+- **One exception since P1-3 (D24):** the 185 CKB reserve for the trader's cWBTC channel comes from the browser node's own CKB key, which the wallet tops up.
 - **Sources:** https://www.fiber.world/docs/quick-start/run-a-node/fiberjs, https://www.fiber.world/docs/concept/channels/external-funding
 
 ### D8. The swap service reaches the maker node's RPC on localhost only
@@ -238,7 +239,7 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
   - Nervos's docs say to prefer CCC for dApps and to use `@ckb-ccc/connector-react` for React wallet connection.
   - We don't need Next.js's server features: our API is the swap service (D18). Static files can go on free hosting (D22).
 - **Risks:**
-  - `fiber-wallet` is a community repository, not an official SDK. It loads fiber-js from a git build and patches it at start-up. P1-3 checks whether the npm 0.10.1 package works without that patch.
+  - `fiber-wallet` is a community repository, not an official SDK. It loads fiber-js from a git build and patches it at start-up. P1-3 checks whether the npm 0.10.1 package works without that patch. Checked in W2: it does. The npm build doesn't contain the patched line and only logs a harmless deprecation warning.
   - Safari and iOS can't reliably meet the isolation and CORS rules. The docs say to use the redirect signing flow from External Funding there.
   - New packages (Vite, React, CCC, fiber-js) are added in P1-3, pinned exactly, each approved by Felix first.
 - **Sources:**
@@ -293,6 +294,58 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
   - Render: https://render.com/docs/faq, https://render.com/hosting/docker
   - Binance 451 reports (forum, not official): https://dev.binance.vision/t/api-error-451-unavailable-for-legal-reasons/13828
 - **Decided:** 2026-12-11, by Felix, in P1-1.
+
+### D23. Trader web app scope for the hackathon (P1-3)
+- **What:**
+  - **Chromium browsers only** (Chrome, Edge). The app loads through a Document-Isolation-Policy entry page; other browsers see a notice asking them to use Chrome or Edge.
+  - **Buying cWBTC with CKB only.** Selling cWBTC back comes later.
+  - **`web/` is a separate npm project** with its own `package.json`. The swap service keeps zero runtime dependencies, and the web app imports only pure modules from `swap/` (checks, timing, units).
+- **Why:**
+  - Firefox and Safari need COOP/COEP isolation, which breaks wallet popups. The docs send those browsers to a redirect signing flow (the `fiber-wallet` example's is about 650 lines), which we can't build and test before 2026-12-17.
+  - One direction is enough to show the swap, and it halves what users must test.
+- **Sources:** https://www.fiber.world/docs/build/sdk/wasm-node (isolation entry pages, Safari), https://www.fiber.world/docs/concept/channels/external-funding (redirect signing)
+- **Decided:** 2026-12-11, by Felix, approving the P1-3 plan.
+
+### D24. A browser trader's channels: the wallet funds the CKB channel, and the browser node's own key pays the cWBTC reserve
+- **What:**
+  - **CKB channel:** the browser opens it to the maker with external funding, so the wallet (JoyID) signs and keeps its key (D7). At least 200 CKB: 100 spendable and the 100 CKB reserve.
+  - **cWBTC channel:** once the CKB channel is ready, the maker opens a private cWBTC channel to the trader, capped per trader. The browser accepts it with 0 cWBTC and the wallet's lock as its shutdown script.
+  - **Its 185 CKB reserve:** accepting a cWBTC channel takes 185 CKB from the accepting node's own key. So the wallet first sends about 250 CKB to the browser node's CKB address in one ordinary transfer; W5 sets the exact amount.
+  - **The browser node's CKB key** is made once with `randomSecretKey()`, stored next to the node key, and passed on every start.
+- **Why:**
+  - A browser node has no CKB of its own, and in v0.10.1 an external-funding flow exists only for opening a channel, not for accepting one.
+  - **Why not a one-way channel (tested in P1-3 S1):** the docs say the acceptor of a one-way channel "does not contribute any funds". On Testnet, a v0.10.1 trader node accepting a one-way 1 cWBTC channel with 0 funding still put in 185 CKB. In the source, `accept_channel` (`network.rs`) always adds the acceptor's reserve, at v0.10.1 and v0.11.0-rc2. One-way would also stop traders selling cWBTC back later.
+  - **Why not have the browser open the cWBTC channel with external funding (option B):** untested parts (a 0 cWBTC open, external funding for a token channel, the maker accepting by hand), with a real chance one fails on v0.10.1.
+- **Why the stored key:** without `ckbSecretKey`, fiber-js makes a new random CKB key on every start and doesn't keep it (`wasm-lib.rs`, v0.10.1 source). Funds at the old key's address would be lost.
+- **Risks:**
+  - **This departs from D7 and the docs' advice** to keep funds in the wallet. The docs say an app that manages the CKB key "must also handle local encryption, backup, recovery, and fund security".
+  - **How the keys are kept (W2):** in the site's local storage, unencrypted, with no backup yet.
+  - **What stays in the browser key:** the change from the reserve transfer. If the user clears browser data, that change is lost. The channel balances and reserves aren't: S1 showed a cooperative close sends the accepting side's funds to the shutdown script it named, which here is the wallet.
+  - **Trader minimum:** about 385 CKB plus the trade amount in the wallet. Both reserves come back when the channels close.
+- **Sources:**
+  - https://www.fiber.world/docs/concept/channels/unidirectional-channel (the acceptor claim)
+  - https://www.fiber.world/docs/build/sdk/wasm-node ("Key Management": `ckbSecretKey`, `randomSecretKey()`, the advice on external wallets)
+  - https://www.fiber.world/docs/concept/channels/external-funding
+  - https://www.fiber.world/docs/api-reference/channels/channel (`open_channel` `one_way`, `accept_channel` `shutdown_script`)
+  - Source: `network.rs` `accept_channel` at tags v0.10.1 and v0.11.0-rc2; fiber-js `wasm-lib.rs` at v0.10.1
+  - Testnet: funding transaction `0x7c5c2145929c00b3440bf14a2436698ebd9465f6e41c0ce365538b8d21af310c`, closing transaction `0xbb4e97a21d2defca72f5f625ce6923aecfa016ab74c6101d470a26adacd1cf73`
+- **Decided:** 2026-12-11, by Felix (option A), after P1-3 S1.
+
+### D25. Funding the trader's CKB channel from JoyID: what external funding needs in practice (P1-3 W4)
+- **What:**
+  - **JoyID's contract cells** are looked up by type-id at the time of opening (`client.getCellDeps`) and checked to be live before anything is signed, then passed to Fiber as `funding_lock_script_cell_deps`.
+  - **Fee:** the app asks Fiber for `funding_fee_rate` 3,000 shannons/KB. After JoyID signs, the app checks the real fee against CKB's minimum for the transaction's size, counting 85 bytes for every witness the maker hasn't signed yet.
+  - **Before submitting:** if signing, the "only witnesses changed" check or the fee check fails, the app calls `abandonChannel`, which the docs allow until submission.
+  - **Status:** while a channel isn't ready, the page asks CKB's `get_transaction` directly, on the same node the browser's Fiber node uses, and shows a rejection.
+  - **Cancel:** if CKB rejected a submitted funding transaction, a "Cancel this opening" button moves the wallet's plain CKB cells back to its own address in one JoyID-signed transaction. Fiber then marks the opening FUNDING_ABORTED.
+- **Why:**
+  - CCC 2.3.1 ships JoyID contract cell locations that JoyID has since replaced; the first Testnet funding transaction was rejected for it (`0x48663f92…`).
+  - Fiber sizes the funding fee for a 65-byte secp256k1 signature at 1,000 shannons/KB, which is CKB's minimum; JoyID's signature is 347 bytes. On the successful funding transaction `0x8593f487…`, Fiber priced 897 bytes while the real size was 1,179, so the default rate would have paid 897 shannons, below the 1,179 minimum.
+  - After `submitSignedFundingTx`, an opening can't be abandoned; the only recovery is spending a funding input, which costs the trader a transaction. So everything that can fail must fail before submission.
+  - CCC's `getTransaction` returns nothing for a rejected transaction, because CKB sends no body for one.
+- **Sources:** fiber.world External Funding, WASM node, Channel RPC and config reference; ckb `rpc/README.md` (`get_transaction`, `tx_pool_info`); source, not docs: Fiber v0.10.1 `funding_tx.rs`, `channel.rs`, `in_flight_ckb_tx_actor.rs`, `tx_tracing_actor.rs`; CKB `tx-pool/src/util.rs` (`check_tx_fee` uses size, not weight; read on `develop`, not pinned); CCC 2.3.1 `transformers.ts`, `client.ts`, `transaction.ts`; JoyID signer 1.2.8.
+- **Testnet evidence (2026-12-11):** rejected funding `0x48663f92…48b4`; cancel `0x43d2a2cc…fc8b` (831 bytes, JoyID witness 347 bytes); funding `0x8593f487…61cc7`, committed, channel ready at 20:40:02 UTC.
+- **Risks:** the 3,000 rate is fixed rather than computed; a wallet with a still larger signature would be refused by the check, not stuck. The CKB rule was read from `develop`.
 
 ## Open decisions
 

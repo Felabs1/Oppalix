@@ -7,7 +7,16 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["swap/**/*.ts", "*.json", "!package-lock.json"]
+    "includes": [
+      "swap/**/*.ts",
+      "*.json",
+      "!package-lock.json",
+      "web/src/**/*.{ts,tsx}",
+      "web/vite.config.ts",
+      "web/package.json",
+      "web/tsconfig.json",
+      "web/tsconfig.test.json"
+    ]
   },
   "formatter": {
     "enabled": true,

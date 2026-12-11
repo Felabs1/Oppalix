@@ -88,8 +88,10 @@ Imports flow one way: entry points → service → roles → data access → tra
 ### 3. Trader app
 - A web app that connects a CKB wallet through CCC (for example JoyID).
 - It runs a Fiber node inside the browser with `@nervosnetwork/fiber-js`.
-- It opens channels with **external funding**, so the wallet keeps its key.
+- It opens its CKB channel with **external funding**, so the wallet keeps its key. The maker opens the cWBTC channel to it, and the browser node pays that channel's 185 CKB reserve from its own stored CKB key, which the wallet tops up first (D24).
+- For the hackathon it runs in Chromium browsers only and only buys cWBTC with CKB (D23). The code lives in `web/`, a separate npm project.
 - **Proposed: email sign-in** for users who don't have a crypto wallet, to make onboarding easier. Neither the Fiber docs nor the Nervos docs cover email sign-in. The closest documented option is the community SDK fiber-pay, whose browser credentials are backed by passkeys or passwords. See open question 4 and decision O7.
+- **The browser node (P1-3 W2):** fiber-js 0.10.1 with the config in `web/public/fiber-testnet.yml` (no announced address, no bootnodes, nothing accepted automatically). Its node key and CKB key are stored in local storage, and its state in IndexedDB under `oppalix-testnet`. Only one tab runs it at a time. It dials the maker's built-in pubkey and address directly.
 - For early testing, the trader is a second native `fnn` node in `nodes/trader/`. It uses P2P `127.0.0.1:8238` and RPC `127.0.0.1:8237`, and is driven by scripts.
 
 ### 4. CKB Testnet
@@ -208,6 +210,8 @@ What this means if a swap fails:
 - **CKB channel, trader → maker**, funded by the trader. The trader spends CKB through it.
 - **cWBTC channel, maker → trader**, funded by the maker. The trader receives cWBTC through it.
 - **Testnet sizes (P0-2):** the trader funds the CKB channel with 1,000 CKB, which leaves 900 CKB spendable. The maker auto-accepts and adds 100 CKB, exactly its reserve, so its spendable side starts at 0. The maker funds the cWBTC channel with 50 cWBTC, and the trader adds only its 185 CKB reserve.
+- **Browser traders (D24, planned):** the trader opens the CKB channel with at least 200 CKB through external funding. Once it's ready, the maker opens a private cWBTC channel, capped per trader. The browser accepts with 0 cWBTC, paying the 185 CKB reserve from its own key, and names the wallet's lock as its shutdown script, so its funds go to the wallet when the channel closes (shown in P1-3 S1).
+- **The accepting side always pays its reserve.** That holds even for one-way channels, whatever the docs say (P1-3 S1, v0.10.1 source).
 - `list_channels` reports `local_balance` with the reserve already taken off. For example, the trader's CKB channel shows 900 CKB, not 1,000.
 - Swaps in the other direction need the opposite balances. Liquidity is directional.
 - **Reserves:** a standard V2 CKB channel reserves 100 CKB per side. A V2 cWBTC channel reserves 185 CKB per side. Neither reserve can be spent off-chain.
@@ -234,7 +238,7 @@ Never published: the maker's RPC (port 8227, D8), its key and password, and the 
 2. ~~**Hold invoices in fiber-js.**~~ Checked in P1-2. fiber-js 0.10.1's typed API can't make or settle a hold invoice: the type requires a preimage, and there's no `settleInvoice`. 0.11.0-rc2 is the same. Its WASM build does export `settle_invoice`, which its public `invokeCommand` could reach. We don't need that: the browser trader uses an ordinary invoice (D3).
 3. ~~**Swap service API format.**~~ Decided: JSON over HTTP on localhost (D18), with an append-only log file for storage (D16). For browsers it will be published at `api.<domain>` through the tunnel, which provides TLS (D21). Auth, rate limits and CORS are still to be added, in P1-3 and P1-7.
 4. **Email sign-in without custody.** Email sign-in must not give Oppalix control of users' keys; otherwise Oppalix becomes the custodial exchange it's meant to replace. Who holds the key behind an email login, and how the user recovers it, needs research outside the docs.
-5. **Public or private trader channels.** We open channels with `public: true`, as the docs' walkthroughs do. That announces each channel to the Testnet network. For real users, a private channel would reveal less about the trader. The docs only describe private channels together with trampoline routing or the Hosted LSP, not direct payments between two peers. This needs testing before we rely on it.
+5. **Public or private trader channels.** We open channels with `public: true`, as the docs' walkthroughs do. That announces each channel to the Testnet network. For real users, a private channel would reveal less about the trader. The docs only describe private channels together with trampoline routing or the Hosted LSP, not direct payments between two peers. This needs testing before we rely on it. Browser traders' cWBTC channels will be private (D24). P1-3 S1 opened and closed a private channel but sent no payment over it, so W5 checks a payment.
 
 ## Sources
 

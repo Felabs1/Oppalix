@@ -7,10 +7,10 @@
     "node": ">=24"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p web && tsc -p web/tsconfig.test.json",
     "lint": "biome check",
     "lint:fix": "biome check --write",
-    "test": "node --test \"swap/**/*.test.ts\"",
+    "test": "node --test \"swap/**/*.test.ts\" \"web/src/**/*.test.ts\"",
     "swap": "node swap/cli/run-swap.ts",
     "recover": "node swap/cli/recover.ts",
     "status": "node swap/cli/status.ts",

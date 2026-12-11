@@ -33,10 +33,16 @@ In priority order. **P0** is needed for a working hackathon demo, **P1** complet
   Done 2026-12-11: Vite + React + TypeScript (D20); our own `/wss/` endpoint behind a Cloudflare tunnel (D21); hosting on a Google Cloud free-trial VM in Europe, at $1 or less (D22).
 - [x] **P1-2. Check hold invoices in fiber-js v0.10.1:** creating with a payment hash only, and `settleInvoice`.
   Done 2026-12-11: fiber-js's typed API supports neither. The browser trader uses an ordinary invoice created with `P`, and only the maker keeps a hold invoice (D3). One swap verified on Testnet; see PROJECT_STATE.
-- [ ] **P1-3. Trader web app:**
-  - wallet connection through CCC
-  - browser Fiber node with fiber-js
-  - opening channels with external funding
+- [ ] **P1-3. Trader web app** (Chromium only, buying cWBTC only: D23):
+  - [x] S1: can a trader accept a cWBTC channel without CKB of its own? No, so the browser node's own key pays the 185 CKB reserve (D24). See PROJECT_STATE
+  - [x] W1: the `web/` scaffold, isolated in Chrome through Document-Isolation-Policy
+  - [x] W2: browser Fiber node with fiber-js, its node key and CKB key stored and reused (D24), connected to our maker over `/ws/`
+  - [x] W3: wallet connection through CCC, JoyID only, Testnet only
+  - [x] W4: the CKB channel with external funding, funded and signed by JoyID (D25). Ready on Testnet 2026-12-11
+  - W4 follow-ups, waiting for Felix's decision: split the maker's CKB into several cells; shorten the maker's funding timeout; have the app cancel a half-finished opening before starting another; find why the 20:12 opening stalled in the browser
+  - the wallet tops up the browser node for the cWBTC reserve
+  - the maker opens a capped, private cWBTC channel only after the trader's CKB channel is ready
+  - the maker's pubkey built into the app, so the app checks it is talking to our maker
   - quote and swap screens with clear status
   - reconnecting after a dropped WebSocket (D21)
   - one browser node connecting, opening a channel and completing a swap through the Cloudflare tunnel (D21)

@@ -1,0 +1,23 @@
+{
+  "name": "oppalix-web",
+  "private": true,
+  "description": "Oppalix trader web app: a browser Fiber node and a CCC wallet (D20, D23)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@ckb-ccc/connector-react": "2.3.1",
+    "@nervosnetwork/fiber-js": "0.10.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "vite": "8.4.2"
+  }
+}
