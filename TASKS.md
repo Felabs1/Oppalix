@@ -39,7 +39,8 @@ In priority order. **P0** is needed for a working hackathon demo, **P1** complet
   - [x] W2: browser Fiber node with fiber-js, its node key and CKB key stored and reused (D24), connected to our maker over `/ws/`
   - [x] W3: wallet connection through CCC, JoyID only, Testnet only
   - [x] W4: the CKB channel with external funding, funded and signed by JoyID (D25). Ready on Testnet 2026-12-11
-  - W4 follow-ups, waiting for Felix's decision: split the maker's CKB into several cells; shorten the maker's funding timeout; have the app cancel a half-finished opening before starting another; find why the 20:12 opening stalled in the browser
+  - [x] W4 follow-up: split the maker's CKB into several cells (D26). Done 2026-12-11
+  - W4 follow-ups, waiting for Felix's decision: shorten the maker's funding timeout; have the app cancel a half-finished opening before starting another; find why the 20:12 opening stalled in the browser
   - the wallet tops up the browser node for the cWBTC reserve
   - the maker opens a capped, private cWBTC channel only after the trader's CKB channel is ready
   - the maker's pubkey built into the app, so the app checks it is talking to our maker

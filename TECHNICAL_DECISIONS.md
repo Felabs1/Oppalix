@@ -347,6 +347,16 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
 - **Testnet evidence (2026-12-11):** rejected funding `0x48663f92…48b4`; cancel `0x43d2a2cc…fc8b` (831 bytes, JoyID witness 347 bytes); funding `0x8593f487…61cc7`, committed, channel ready at 20:40:02 UTC.
 - **Risks:** the 3,000 rate is fixed rather than computed; a wallet with a still larger signature would be refused by the check, not stuck. The CKB rule was read from `develop`.
 
+### D26. The maker keeps its CKB in several plain cells (P1-3 W4 follow-up)
+- **What:** ten plain cells of 1,000 CKB each, plus one holding the rest (89,553.99987109 CKB on 2026-12-11). Made in one transaction, `0x775c8952…9c9802`, built unsigned with `ckb-cli tx init`, `add-input` and `add-output`, then signed and sent by Felix with `ckb-cli tx sign-inputs` and `tx send`.
+- **Why:**
+  - Fiber holds the cells an opening uses until that opening ends, and its picker skips held cells (`held_cells.rs`, v0.10.1 source, not docs). With one plain cell, one stuck opening left the maker unable to fund any other, which happened on Testnet on 2026-12-11 (W4, second attempt).
+  - 1,000 CKB covers one funding several times over: the maker adds 100 CKB to each CKB channel it accepts (`auto_accept_channel_ckb_funding_amount`, default 100 CKB, which our config keeps), the cWBTC channels it opens need its reserve, and every funding needs a fee and a change cell of at least 61 CKB.
+  - Ten cells allow ten openings in flight at once before the large cell is needed, enough for the hackathon.
+  - One transaction with eleven outputs needs one signature; the docs' `ckb-cli wallet transfer` makes one cell per transaction, so ten cells would take ten signatures, each after the previous one confirms.
+- **Sources:** fiber.world config reference (`autoacceptchannelckbfundingamount`); docs.nervos.org capacity page (61 CKB minimum) and run-devnet-node (`wallet transfer`); ckb-cli 2.0.0 `tx --help` (the `tx` subcommands aren't in either doc set); Fiber v0.10.1 `held_cells.rs` (source).
+- **Risks:** fundings return change as new cells, so the cells shrink and change over time; if the maker moves to a new key (P1-7), the split must be repeated. Whether Fiber tries the small cells before the large one wasn't checked; it doesn't affect whether one stuck opening can block the rest.
+
 ## Open decisions
 
 | # | Decision | Options | Notes |
