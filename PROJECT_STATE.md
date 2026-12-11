@@ -143,13 +143,16 @@ Nothing known.
 | Swap service limits (D18) | Not covered | Known debt: polling load per swap, no liquidity reserved per quote, no auth or rate limit (localhost only), the log only grows, one service process per node |
 | Price source | Not covered by the Fiber or Nervos docs | Binance's public market data (D17). If a fetch fails or the price is too old, the service stops quoting instead of guessing |
 | Cross-Chain Hub | Described as in the "prototype verification stage" | Later phase, Testnet only |
-| Browser access to the maker | The docs don't explain how to give our own node a `/wss/` address | Our `fnn` already listens for `/ws/` on port 8228; `/wss/` still needs TLS in front. Open question; see [ARCHITECTURE.md](ARCHITECTURE.md) |
+| Browser access to the maker | Correction: the docs do cover this. Fiber's WSS guide, linked from Run a Node as "WSS Configuration", puts nginx with a certificate in front of the node. We missed it earlier | Our own `/wss/` endpoint through a Cloudflare tunnel on Felix's domain (D21), with the guide's nginx setup as the fallback. The tunnel isn't covered by the Fiber docs, so it must pass a browser-node test in P1-3 |
+| Hosting the maker | Not covered | Google Cloud free-trial VM in Europe, at $1 or less (D22). Before we rely on it: check our Binance price URL from the VM, swap time and data use (P1-7) |
 | Hold invoices in fiber-js | `settleInvoice` exists, but the docs warn about the SDK's pinned invoice type | Verify in fiber-js v0.10.1 |
 | Email sign-in (proposed) | Not covered; the docs only cover passkey- and password-backed credentials (fiber-pay) | Research a way that keeps users in control of their keys |
 
 ## Next
 
-P0 is done. Next: the **P1** tasks in [TASKS.md](TASKS.md), starting with P1-1 (the web framework, and how browser traders reach the maker).
+P0 is done. P1-1 is done (2026-12-11): the web app uses Vite + React + TypeScript (D20); browser traders reach the maker through our own `/wss/` endpoint behind a Cloudflare tunnel (D21); and the maker will be hosted on a Google Cloud free-trial VM in Europe (D22). Felix enabled the trial the same day. No VM exists yet.
+
+Next: **P1-2**, checking hold invoices in fiber-js v0.10.1. See [TASKS.md](TASKS.md).
 
 ## Hackathon
 

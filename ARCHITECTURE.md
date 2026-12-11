@@ -13,8 +13,8 @@
 +------------+-------------+                          |  - store, HTTP API       |
              |                                        +------------+-------------+
              | Fiber P2P over WSS                                  | Fiber JSON-RPC
-             | (direct, or multi-hop                               | 127.0.0.1:8227
-             |  through public nodes)                              v
+             | (direct, through our                                | 127.0.0.1:8227
+             |  Cloudflare tunnel, D21)                            v
              |                                        +--------------------------+
              +--------------------------------------> |  Maker node (fnn)        |
                                                       |  CKB + cWBTC channels    |
@@ -27,7 +27,7 @@
 ## Components
 
 ### 1. Maker node
-- Fiber's native node `fnn` v0.10.1. Locally it runs as the native binary; a server deployment will use Docker (decision D5).
+- Fiber's native node `fnn` v0.10.1. Locally it runs as the native binary (D5). The deployed maker will run on a Google Cloud free-trial VM in Europe (D22); whether it runs there in Docker or as the native binary is decided in P1-7.
 - It holds Oppalix's liquidity: CKB channels and cWBTC channels with traders.
 - JSON-RPC listens on `127.0.0.1:8227` only. P2P uses port `8228`, for both plain TCP and WebSocket (`/tcp/8228/ws`), as its startup log shows.
 - Folder: `nodes/maker/`. Only `config.yml` is in git; the encrypted key, database and backups stay local.
@@ -102,9 +102,9 @@ Fiber's Cross-Chain Hub (CCH) plus an LND node. The docs describe CCH as a proto
 
 | From → To | Channel | Notes |
 |---|---|---|
-| Trader app → Swap service | JSON over HTTP on `127.0.0.1:8300` (D18) | Quotes, starting a swap, swap status. Localhost only for now: browser traders will need it behind TLS, with auth, rate limits and CORS (P1-1) |
+| Trader app → Swap service | JSON over HTTP on `127.0.0.1:8300` (D18) | Quotes, starting a swap, swap status. Localhost only for now. Deployed, it will be published at `https://api.<domain>` through the Cloudflare tunnel, which provides TLS (D21). Auth, rate limits and CORS still need adding before real users. |
 | Swap service → Maker node | Fiber JSON-RPC on `127.0.0.1:8227` | Uses `node_info`, `new_invoice`, `send_payment`, `get_payment`, `get_invoice`, `parse_invoice`, `settle_invoice`, `cancel_invoice`, `list_channels`. Never expose this without auth: the docs warn that an open RPC lets callers control the node. Biscuit auth is required if it ever has to be exposed. |
-| Browser Fiber node ↔ Maker node | Fiber P2P | Browser nodes can only dial `/ws/` or `/wss/` peers, and must use `/wss/` on HTTPS pages. See the open questions below. |
+| Browser Fiber node ↔ Maker node | Fiber P2P over WebSocket | Browser nodes can only dial `/ws/` or `/wss/` peers, and must use `/wss/` on HTTPS pages. Deployed: `/dns4/fiber.<domain>/tcp/443/wss`, carried by the Cloudflare tunnel to the maker's port 8228 (D21). In development: `/ws/` on localhost. |
 | Wallet ↔ Browser Fiber node | External funding | `openChannelWithExternalFunding` returns an unsigned funding transaction. The wallet signs only its own inputs, then `submitSignedFundingTx` sends it back. The transaction structure must not be changed. |
 | Fiber nodes ↔ CKB | On-chain transactions | Channel open and close only |
 
@@ -214,11 +214,25 @@ What this means if a swap fails:
 - **cWBTC setup:** cWBTC must be listed in `ckb.udt_whitelist` on **both** nodes. It has 8 decimals, and RPC amounts are raw integer units (`1000000000` = 10 cWBTC).
 - **In-flight limit:** each channel accepts at most 125 in-flight payments by default (`max_tlc_number_in_flight`). This is set when the channel opens, and it caps how many swaps can run at once per channel.
 
+## Deployment (planned, P1-7)
+
+Decided in P1-1 (D20, D21, D22). Nothing is deployed yet.
+
+| Where | What runs there | Reachable from the internet |
+|---|---|---|
+| Trader's browser | The web app, a fiber-js node, and a CCC wallet such as JoyID | — |
+| Free static hosting | The web app's files (D20) | Yes: the app's address |
+| Cloudflare, on Felix's domain | TLS, and the two published addresses | `fiber.<domain>` (WSS) and `api.<domain>` (HTTPS), both on port 443 |
+| Google Cloud free-trial VM, Europe (D22) | The maker `fnn`, the swap service, `cloudflared` | No inbound ports apart from SSH. Traffic only arrives through the tunnel, which `cloudflared` opens outbound |
+| Felix's Mac | The development maker and trader nodes | No |
+
+Never published: the maker's RPC (port 8227, D8), its key and password, and the swap log.
+
 ## Open questions
 
-1. **Browser access to the maker node.** Browser traders need a `/ws/` or `/wss/` address for our maker node. Update 2026-12-10: our `fnn` already listens for WebSocket on its P2P port (`/tcp/8228/ws`, from the startup log), which is enough for local development over `/ws/`. HTTPS pages need `/wss/`, which means TLS in front of that port. The docs show public nodes on `tcp/443/wss` but don't explain how to set that up. The fallback is for the browser node to connect to a public Testnet node (bottle or bracer) and reach the maker through multi-hop routing.
+1. ~~**Browser access to the maker node.**~~ Decided: our own `/wss/` endpoint behind a Cloudflare tunnel (D21). Our `fnn` already listens for WebSocket on its P2P port (`/tcp/8228/ws`, from the startup log), so local development uses `/ws/`. Fiber's WSS guide (linked from Run a Node as "WSS Configuration") sets up `/wss/` with nginx; it's our fallback if the tunnel fails its P1-3 test.
 2. **Hold invoices in fiber-js.** The docs show `settleInvoice` in fiber-js, but they also warn that if the SDK's pinned invoice type requires a preimage, you should use the native JSON-RPC hold-invoice request. This needs checking in fiber-js v0.10.1.
-3. ~~**Swap service API format.**~~ Decided: JSON over HTTP on localhost (D18), with an append-only log file for storage (D16). What exposing it to browsers needs (TLS, auth, rate limits, CORS) is part of P1-1.
+3. ~~**Swap service API format.**~~ Decided: JSON over HTTP on localhost (D18), with an append-only log file for storage (D16). For browsers it will be published at `api.<domain>` through the tunnel, which provides TLS (D21). Auth, rate limits and CORS are still to be added, in P1-3 and P1-7.
 4. **Email sign-in without custody.** Email sign-in must not give Oppalix control of users' keys; otherwise Oppalix becomes the custodial exchange it's meant to replace. Who holds the key behind an email login, and how the user recovers it, needs research outside the docs.
 5. **Public or private trader channels.** We open channels with `public: true`, as the docs' walkthroughs do. That announces each channel to the Testnet network. For real users, a private channel would reveal less about the trader. The docs only describe private channels together with trampoline routing or the Hosted LSP, not direct payments between two peers. This needs testing before we rely on it.
 
@@ -228,6 +242,8 @@ What this means if a swap fails:
 - Invoice guide (expiry limits): https://www.fiber.world/docs/concept/payments/invoice-guide
 - Docker node, ports and RPC exposure: https://www.fiber.world/docs/quick-start/run-a-node/docker
 - fiber-js (WSS peers, cross-origin isolation): https://www.fiber.world/docs/quick-start/run-a-node/fiberjs
+- fiber-js in a web app (build pipeline, isolation entry pages, `/wss/` rules): https://www.fiber.world/docs/build/sdk/wasm-node
+- WSS for our own node (nginx; our fallback): https://github.com/nervosnetwork/fiber/blob/v0.10.1/docs/fiber-node-wss.md, linked from https://www.fiber.world/docs/quick-start/run-a-node
 - External funding: https://www.fiber.world/docs/concept/channels/external-funding
 - cWBTC, whitelist, reserves: https://www.fiber.world/docs/quick-start/transfer-stablecoin
 - Channel RPC (`max_tlc_number_in_flight`): https://www.fiber.world/docs/api-reference/channels/channel
@@ -237,6 +253,7 @@ What this means if a swap fails:
 - Payment Lifecycle (`Failed` means no unresolved TLC): https://www.fiber.world/docs/concept/payments/payment-lifecycle
 - Invoice creation isn't idempotent (fiber-checkout, community SDK): https://www.fiber.world/docs/build/community-sdk/fiber-checkout
 - Outside Fiber, for storage, prices and the API (D16, D17, D18): Node's [file system](https://nodejs.org/docs/latest-v24.x/api/fs.html), [HTTP](https://nodejs.org/docs/latest-v24.x/api/http.html) and [SQLite](https://nodejs.org/docs/latest-v24.x/api/sqlite.html) docs, SQLite's [PRAGMA](https://www.sqlite.org/pragma.html) docs, and Binance's [Spot REST API](https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md)
+- Outside Fiber, for deployment (D21, D22): Cloudflare's [published applications](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/routing-to-tunnel/) and [WebSockets](https://developers.cloudflare.com/network/websockets/) docs, Google Cloud's [free trial](https://docs.cloud.google.com/free/docs/free-cloud-features), and the CCC docs at [docs.nervos.org](https://docs.nervos.org/docs/integrate-wallets/ccc-wallet) (D20)
 - Not in the docs, read from Fiber's source at tag v0.10.1 (`crates/fiber-lib/src/fiber/`):
   - the privacy padding on locks: `graph.rs`, `rand_tlc_expiry_delta`;
   - a received hold no longer expires with its invoice: `network.rs`, `timeout_hold_tlc` and `settle_invoice`;

@@ -219,14 +219,77 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
   - Fiber v0.10.1 source, `crates/fiber-lib/src/fiber/network.rs` (`CHECK_CHANNELS_INTERVAL`, `retry_hold_tlc_sets`), `channel.rs` (`store_preimage` on a fulfilled TLC; the TLC count check), `graph.rs` (`eval_and_update`, `DEFAULT_MIN_PROBABILITY`, `ChannelStatElem`) and `crates/fiber-types/src/channel.rs` (`is_fail_remove_confirmed`)
 - **Decided:** 2026-12-11, in the P0-7 plan approved by Felix.
 
+### D20. Web app: Vite + React + TypeScript (resolves O2)
+- **What:** Vite builds the trader app, React draws the screens, and the code is TypeScript (D11). The wallet connects through CCC's React connector (`@ckb-ccc/connector-react`), and the browser Fiber node is fiber-js 0.10.1. The build output is static files.
+- **Why:**
+  - The fiber-js docs ask for an ESM build pipeline ("Vite, Next.js, Webpack 5, or an equivalent tool"), WASM served as `application/wasm`, and cross-origin isolation through separate entry pages: a Document-Isolation-Policy entry (`isolate-and-credentialless`) with a COOP/COEP fallback. For that, the docs point to the `fiber-wallet` example, which uses Vite and React, so we follow a layout that already works.
+  - Nervos's docs say to prefer CCC for dApps and to use `@ckb-ccc/connector-react` for React wallet connection.
+  - We don't need Next.js's server features: our API is the swap service (D18). Static files can go on free hosting (D22).
+- **Risks:**
+  - `fiber-wallet` is a community repository, not an official SDK. It loads fiber-js from a git build and patches it at start-up. P1-3 checks whether the npm 0.10.1 package works without that patch.
+  - Safari and iOS can't reliably meet the isolation and CORS rules. The docs say to use the redirect signing flow from External Funding there.
+  - New packages (Vite, React, CCC, fiber-js) are added in P1-3, pinned exactly, each approved by Felix first.
+- **Sources:**
+  - https://www.fiber.world/docs/build/sdk/wasm-node (build pipeline, `application/wasm`, isolation headers and entry pages, `fiber-wallet`, Safari)
+  - https://www.fiber.world/docs/concept/channels/external-funding (redirect signing flow; the `fiber-wallet` example with CCC)
+  - https://docs.nervos.org/docs/ai-agents/ai-resource and https://docs.nervos.org/docs/integrate-wallets/ccc-wallet (CCC, `@ckb-ccc/connector-react`)
+  - https://github.com/joii2020/fiber-wallet at commit `77decbbe` (community example)
+- **Decided:** 2026-12-11, by Felix, in P1-1.
+
+### D21. Browser traders reach the maker through our own `/wss/` endpoint, behind a Cloudflare tunnel (resolves O5)
+- **What:**
+  - The maker announces `/dns4/fiber.<domain>/tcp/443/wss` on Felix's own domain, which is on Cloudflare. A named Cloudflare Tunnel carries that address to the WebSocket listener `fnn` already has on its P2P port 8228. `cloudflared` runs next to the maker and only dials out, so the machine opens no inbound ports, and Cloudflare provides the TLS certificate.
+  - The swap service's API is published the same way at `api.<domain>`, pointing at `127.0.0.1:8300`. The node's RPC on port 8227 is never published (D8).
+  - In local development, the browser node connects to `/ws/` on localhost, which the docs allow for local development only.
+- **Why our own endpoint, not multi-hop through a public node:**
+  - To buy cWBTC through a public Testnet node (bottle or bracer), the trader would need a channel from that node carrying cWBTC towards them, which we can't arrange.
+  - Each hop changes the lock-time rules we set in D13, and a route isn't guaranteed.
+  - A direct channel pays no routing fees.
+- **Why a tunnel, not the docs' nginx setup:** Fiber's WSS guide puts nginx with a certificate in front of the node and opens ports 80 and 443. A tunnel needs neither, costs nothing, and its certificate is trusted by browsers, which the docs require for `/wss/`.
+- **Risks:**
+  - The Fiber docs don't cover Cloudflare. P1-3 must show one browser node connecting, opening a channel and completing a swap through the tunnel before we rely on it.
+  - Cloudflare closes idle WebSockets and drops connections when it restarts its servers, so the trader app must reconnect. A short drop loses no funds, since held payments last hours, but it can stall a swap.
+  - **Fallback:** the docs' nginx WSS setup, on the same server and domain.
+- **Sources:**
+  - https://www.fiber.world/docs/build/sdk/wasm-node (`/wss/` on HTTPS pages, trusted certificate, `/ws/` for local development)
+  - https://github.com/nervosnetwork/fiber/blob/v0.10.1/docs/fiber-node-wss.md, linked as "WSS Configuration" from https://www.fiber.world/docs/quick-start/run-a-node
+  - Cloudflare: https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/routing-to-tunnel/, https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel/, https://developers.cloudflare.com/network/websockets/, https://developers.cloudflare.com/fundamentals/reference/connection-limits/
+- **Decided:** 2026-12-11, by Felix, in P1-1.
+
+### D22. Hosting: the maker on a Google Cloud free-trial VM in Europe, at $1 or less
+- **What:**
+  - One VM in a European region runs the maker `fnn`, the swap service and `cloudflared` (D21).
+  - The VM's maker is a fresh node with its own key, funded from the faucets.
+  - Felix's Mac keeps the current two nodes for development.
+  - The web app (D20) goes on free static hosting.
+- **Why:**
+  - **Budget:** Felix's limit for the hackathon is $1 of billing. The free trial gives $300 of credit for 90 days, and Google bills nothing unless the account is upgraded by hand.
+    - A paid VPS costs more: Hetzner's smallest server is about €5.50 a month since June 2026, so $1 lasts 4 to 5 days.
+    - Render's free plan sleeps after 15 minutes and wipes its files on restart, and its always-on plans start at $7 a month.
+  - **Always on:** a node only settles held payments while it runs (P0-4), and the Mac isn't always on.
+  - **Europe, not Google's always-free VM:** that VM is US-only, and forum reports say Binance answers some US and cloud addresses with HTTP 451. That would break our price source (D17).
+  - **A fresh maker, not a copy of the Mac's:** two running copies of one node could publish an old channel state and lose funds.
+- **Checks on the VM, before we rely on it:**
+  1. One request to our Binance price URL. If it's refused, delete the VM and pick another region.
+  2. Swap time from that distance.
+  3. Data transfer used.
+- **Still to decide in P1-7:** Docker or the native binary on the VM (D5 currently says Docker).
+- **Ends:** the trial was enabled on 2026-12-11 and ends after 90 days. Google then shuts the VM down unless Felix upgrades.
+- **Sources:**
+  - Google Cloud: https://docs.cloud.google.com/free/docs/free-cloud-features, https://cloud.google.com/signup-faqs
+  - Hetzner: https://www.hetzner.com/cloud/cost-optimized
+  - Render: https://render.com/docs/faq, https://render.com/hosting/docker
+  - Binance 451 reports (forum, not official): https://dev.binance.vision/t/api-error-451-unavailable-for-legal-reasons/13828
+- **Decided:** 2026-12-11, by Felix, in P1-1.
+
 ## Open decisions
 
 | # | Decision | Options | Notes |
 |---|---|---|---|
 | ~~O1~~ | ~~Swap service language~~ | Decided: TypeScript (D11) | |
-| O2 | Web app framework and build tool | Vite, Next.js, Webpack 5 or similar | Must serve the cross-origin isolation headers that fiber-js needs |
+| ~~O2~~ | ~~Web app framework and build tool~~ | Decided: Vite + React + TypeScript (D20) | |
 | ~~O3~~ | ~~Swap service storage~~ | Decided: append-only log file (D16) | |
 | ~~O4~~ | ~~Price source for quotes~~ | Decided: Binance's public market data (D17) | |
-| O5 | How browser traders reach the maker | Our own `/wss/` endpoint, or multi-hop through a public node | See [ARCHITECTURE.md](ARCHITECTURE.md) open question 1 |
+| ~~O5~~ | ~~How browser traders reach the maker~~ | Decided: our own `/wss/` endpoint behind a Cloudflare tunnel (D21), hosted on a Google Cloud free-trial VM (D22) | |
 | O6 | `store_sync_writes` on the maker node | On or off | On protects recent channel writes after a crash, but lowers throughput |
 | O7 | Email sign-in (proposal) | Not decided; needs research | Goal: easier onboarding for users without a wallet. Not covered by the Fiber or Nervos docs. Constraint: users must keep control of their keys, or Oppalix becomes custodial. The documented no-seed-phrase options are passkeys and passwords ([fiber-pay](https://www.fiber.world/docs/build/community-sdk/fiber-pay), community-maintained; v0.3.1 declares Fiber JS 0.9.x) |
