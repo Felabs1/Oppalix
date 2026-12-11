@@ -3,7 +3,9 @@
 // (browsers only allow JoyID's popup right after a click). See wallet/cancel-funding.ts.
 import { ccc } from "@ckb-ccc/connector-react";
 import { useState } from "react";
-import { buildCancelTx, type CancelTx, sendCancelTx } from "./wallet/cancel-funding.ts";
+import { messageOf } from "./message-of.ts";
+import { buildCancelTx, type CancelTx } from "./wallet/cancel-funding.ts";
+import { sendPreparedTx } from "./wallet/send-prepared.ts";
 
 type Step =
   | { name: "idle" }
@@ -13,7 +15,6 @@ type Step =
   | { name: "failed"; message: string };
 
 const ckbOf = (shannons: bigint) => ccc.fixedPointToString(shannons);
-const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export function CancelOpening() {
   const signer = ccc.useSigner();
@@ -44,7 +45,7 @@ export function CancelOpening() {
           onClick={() =>
             run("Waiting for your signature in JoyID…", async () => ({
               name: "sent",
-              txHash: await sendCancelTx(signer, cancel),
+              txHash: await sendPreparedTx(signer, cancel.tx),
             }))
           }
         >

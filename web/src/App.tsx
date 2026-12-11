@@ -5,6 +5,7 @@
 // https://www.fiber.world/docs/build/sdk/wasm-node
 import { CkbChannelPanel } from "./CkbChannelPanel.tsx";
 import { NodeStatus } from "./NodeStatus.tsx";
+import { NodeTopUp } from "./NodeTopUp.tsx";
 import { UseChromeNotice } from "./UseChromeNotice.tsx";
 import { WalletProvider } from "./wallet/WalletProvider.tsx";
 import { WalletStatus } from "./wallet/WalletStatus.tsx";
@@ -18,6 +19,7 @@ export function App() {
         <NodeStatus />
         <WalletStatus />
         <CkbChannelPanel />
+        <NodeTopUp />
       </main>
     </WalletProvider>
   );

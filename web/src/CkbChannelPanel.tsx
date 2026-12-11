@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ChannelState } from "./ChannelState.tsx";
 import { findCkbChannel, MIN_CHANNEL_CKB, parseChannelCkb, prepareCkbChannel } from "./fiber/ckb-channel.ts";
 import { startNode } from "./fiber/node.ts";
+import { messageOf } from "./message-of.ts";
 import { signFundingTx, walletFundingLock } from "./wallet/funding.ts";
 
 type Step =
@@ -18,7 +19,6 @@ type Step =
   | { name: "failed"; message: string };
 
 const POLL_MS = 3_000;
-const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export function CkbChannelPanel() {
   const signer = ccc.useSigner();

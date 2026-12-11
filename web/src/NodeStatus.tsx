@@ -3,6 +3,7 @@ import type { NodeInfoResult } from "@nervosnetwork/fiber-js";
 import { useEffect, useState } from "react";
 import { connectToMaker, MAKER } from "./fiber/maker.ts";
 import { startNode } from "./fiber/node.ts";
+import { messageOf } from "./message-of.ts";
 
 type Status =
   | { stage: "starting" }
@@ -25,8 +26,7 @@ export function NodeStatus() {
       await connectToMaker(fiber);
       show({ stage: "connected", info });
     })().catch((error: unknown) => {
-      const reason = error instanceof Error ? error.message : String(error);
-      show({ stage: "failed", message: `${step}. ${reason}` });
+      show({ stage: "failed", message: `${step}. ${messageOf(error)}` });
     });
     return () => {
       shown = false;

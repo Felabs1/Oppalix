@@ -4,6 +4,7 @@
 // wallet's CKB (funding the channel, cancelling an opening); read once, it went stale (W4).
 import { ccc } from "@ckb-ccc/connector-react";
 import { useEffect, useState } from "react";
+import { messageOf } from "../message-of.ts";
 
 const CHECK_MS = 10_000;
 
@@ -24,7 +25,7 @@ export function WalletStatus() {
     };
     const check = () =>
       read().catch((error: unknown) => {
-        if (shown) setAccount({ error: error instanceof Error ? error.message : String(error) });
+        if (shown) setAccount({ error: messageOf(error) });
       });
     check();
     const timer = setInterval(check, CHECK_MS);

@@ -19,10 +19,3 @@ export async function buildCancelTx(signer: ccc.Signer): Promise<CancelTx> {
   await tx.completeFeeChangeToOutput(signer, 0);
   return { tx, inputs, ckb: tx.outputs[0].capacity, fee: await tx.getFee(signer.client) };
 }
-
-/** Signs in JoyID and sends. Throws if the wallet changed anything other than the witnesses. */
-export async function sendCancelTx(signer: ccc.Signer, { tx }: CancelTx): Promise<ccc.Hex> {
-  const signed = await signer.signOnlyTransaction(tx);
-  if (signed.hash() !== tx.hash()) throw new Error("The wallet changed the transaction, so it wasn't sent.");
-  return signer.client.sendTransaction(signed);
-}
