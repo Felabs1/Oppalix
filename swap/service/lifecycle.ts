@@ -60,6 +60,7 @@ export function applyEvent(ledger: Ledger, line: unknown): void {
     });
     return;
   }
+
   if (event.type === "swap_started") {
     const { paymentHash, quoteId, traderInvoice, payByMs, at } = event;
     ledger.usedQuoteIds.add(quoteId);
@@ -76,9 +77,13 @@ export function applyEvent(ledger: Ledger, line: unknown): void {
     });
     return;
   }
+
   const swap = ledger.swaps.get(event.paymentHash);
+
   if (swap === undefined) throw new Error(`log line for a swap that never started: ${JSON.stringify(line)}`);
+
   swap.updatedAt = event.at;
+
   if (event.type === "invoice_created") swap.makerInvoice = event.makerInvoice;
   else if (event.type === "paying_out") swap.payingOut = true;
   else {
