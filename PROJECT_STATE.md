@@ -125,7 +125,27 @@ After the step-6 fix, with `--bursts 50,125 --held 126`, then `--held 126` again
 - **Where the time goes:** paying out takes about 0.5 s and settling about 0.25 s, mostly polling (D19). Quote and start grows with the burst: a median of 28 ms one at a time, 1.6 s for 125 at once.
 - **Liquidity used:** the trader has paid 618.5 CKB in all P0-7 runs, so its side of the CKB channel is down to 105.71 CKB. More swaps need CKB moved back to the trader's side.
 - The log holds 803 swaps (732 completed, 71 cancelled) and none unfinished.
-- Channels now: CKB trader 105.71 / maker 794.29; cWBTC trader 1.50001948 / maker 48.49998052. No TLCs held.
+- Channels after P0-7: CKB trader 105.71 / maker 794.29; cWBTC trader 1.50001948 / maker 48.49998052. No TLCs held.
+
+**P1-2: hold invoices in fiber-js v0.10.1.** Checked 2026-12-11, by reading the source and one swap on Testnet.
+
+- **The source:** at tag `v0.10.1`, the same commit as the npm package (`d9b6bbd`).
+  - **The typed API can't make or settle a hold invoice.** `newInvoice`'s type requires `payment_preimage` and has no `payment_hash`, and there's no `settleInvoice` method. 0.11.0-rc2 is the same.
+  - **The WASM build underneath can.** It uses native `fnn`'s invoice handler, where both fields are optional, and it exports `settle_invoice`, which fiber-js's public `invokeCommand` could reach. We don't rely on that.
+- **The decision:** the browser trader uses an ordinary invoice created with `P`; only the maker keeps a hold invoice (D3). Fiber's source checks token, amount, hash algorithm, lock time and that the invoice is open before such an invoice settles.
+- **The test:** a scratchpad script (not in the repo) ran one swap through the running service with an ordinary trader invoice. The trader never called `settle_invoice`.
+
+| Check | Result |
+|---|---|
+| Service accepts the ordinary invoice | yes; started the swap at 0.06 s |
+| Trader's invoice | `Open` → `Paid` 0.5 s after the trader paid, with no `Received` step |
+| Trader's CKB payment | `Success` at 0.84 s: the maker settled with the revealed `P` |
+| Service | `completed`, "settled with the secret the trader revealed" |
+| Balances | trader −0.72367303 CKB, +0.00000002 cWBTC: exactly the quote |
+| TLCs left | none |
+| Cancelling an unused ordinary invoice | `Open` → `Cancelled` |
+
+- Channels now: CKB trader 104.98 / maker 795.02; cWBTC trader 1.5000195 / maker 48.4999805. No TLCs held.
 
 ## Broken
 
@@ -139,20 +159,22 @@ Nothing known.
 | "No wrapped assets" | The Cross-Chain Hub swaps "wrapped BTC on CKB" for native BTC on Lightning | Don't claim it; research other paths |
 | Payjoin privacy | Not mentioned in the Fiber or Nervos docs | Research item |
 | Free-option risk | The final-hop TLC expiry is at least about 160 minutes, and Fiber adds at least 4 h of privacy padding (source, not docs). The trader's 1 h invoice expiry doesn't stop a late settle (P0-4 probe). So a trader can delay settling by about 4 h with an honest node, and up to 6 h 40 min with a modified one | Short quote windows, spreads and per-trader limits (D4, D13) |
-| Offline trader mid-swap | Not in the docs. In v0.10.1's source, a payer force-closes the channel if the receiver hasn't released a held payment 160 min before its lock ends | A browser trader who closes the tab after the maker paid makes the maker force-close that trader's cWBTC channel about 4 h later. Needs handling in the trader app (P1-3) |
+| Offline trader mid-swap | Not in the docs. In v0.10.1's source, a payer force-closes the channel if the receiver hasn't released a held payment 160 min before its lock ends | A browser trader who closes the tab after the maker paid makes the maker force-close that trader's cWBTC channel about 4 h later. The browser's ordinary invoice (D3) settles the moment the cWBTC arrives, so the risky gap is from paying the CKB until the cWBTC arrives, 0.5 s in the P1-2 test. Still needs handling in the trader app (P1-3) |
 | Swap service limits (D18) | Not covered | Known debt: polling load per swap, no liquidity reserved per quote, no auth or rate limit (localhost only), the log only grows, one service process per node |
 | Price source | Not covered by the Fiber or Nervos docs | Binance's public market data (D17). If a fetch fails or the price is too old, the service stops quoting instead of guessing |
 | Cross-Chain Hub | Described as in the "prototype verification stage" | Later phase, Testnet only |
 | Browser access to the maker | Correction: the docs do cover this. Fiber's WSS guide, linked from Run a Node as "WSS Configuration", puts nginx with a certificate in front of the node. We missed it earlier | Our own `/wss/` endpoint through a Cloudflare tunnel on Felix's domain (D21), with the guide's nginx setup as the fallback. The tunnel isn't covered by the Fiber docs, so it must pass a browser-node test in P1-3 |
 | Hosting the maker | Not covered | Google Cloud free-trial VM in Europe, at $1 or less (D22). Before we rely on it: check our Binance price URL from the VM, swap time and data use (P1-7) |
-| Hold invoices in fiber-js | `settleInvoice` exists, but the docs warn about the SDK's pinned invoice type | Verify in fiber-js v0.10.1 |
+| Hold invoices in fiber-js | The JS SDK page describes `settleInvoice`, but the fiber-js API tables don't list it, and the docs warn the SDK's invoice type may require a preimage | Checked in P1-2: the typed API can't do hold invoices. The browser trader uses an ordinary invoice instead (D3), verified on Testnet |
 | Email sign-in (proposed) | Not covered; the docs only cover passkey- and password-backed credentials (fiber-pay) | Research a way that keeps users in control of their keys |
 
 ## Next
 
 P0 is done. P1-1 is done (2026-12-11): the web app uses Vite + React + TypeScript (D20); browser traders reach the maker through our own `/wss/` endpoint behind a Cloudflare tunnel (D21); and the maker will be hosted on a Google Cloud free-trial VM in Europe (D22). Felix enabled the trial the same day. No VM exists yet.
 
-Next: **P1-2**, checking hold invoices in fiber-js v0.10.1. See [TASKS.md](TASKS.md).
+P1-2 is done (2026-12-11): the browser trader uses an ordinary invoice, and only the maker keeps a hold invoice (D3).
+
+Next: **P1-3**, the trader web app. See [TASKS.md](TASKS.md).
 
 ## Hackathon
 

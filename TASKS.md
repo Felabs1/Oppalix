@@ -31,7 +31,8 @@ In priority order. **P0** is needed for a working hackathon demo, **P1** complet
 
 - [x] **P1-1. Resolve O2 and O5:** the web framework, and how browser traders reach the maker.
   Done 2026-12-11: Vite + React + TypeScript (D20); our own `/wss/` endpoint behind a Cloudflare tunnel (D21); hosting on a Google Cloud free-trial VM in Europe, at $1 or less (D22).
-- [ ] **P1-2. Check hold invoices in fiber-js v0.10.1:** creating with a payment hash only, and `settleInvoice`.
+- [x] **P1-2. Check hold invoices in fiber-js v0.10.1:** creating with a payment hash only, and `settleInvoice`.
+  Done 2026-12-11: fiber-js's typed API supports neither. The browser trader uses an ordinary invoice created with `P`, and only the maker keeps a hold invoice (D3). One swap verified on Testnet; see PROJECT_STATE.
 - [ ] **P1-3. Trader web app:**
   - wallet connection through CCC
   - browser Fiber node with fiber-js

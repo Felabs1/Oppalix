@@ -12,13 +12,25 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
 - **Why:** Fiber's docs say stablecoin experiments "are currently recommended on Testnet only" and that Fiber "is still in the early stages of active development". On Testnet, no real money is at risk.
 - **Sources:** https://www.fiber.world/docs/quick-start/transfer-stablecoin, https://www.fiber.world/docs/res/high-level
 
-### D3. Atomic swaps with two hold invoices that share one payment hash
+### D3. Atomic swaps: two invoices that share one payment hash, the maker's a hold invoice
 - **Why:** This is the pattern Fiber documents for atomic swaps. Each side's payment is held until the secret is revealed, so neither side can take both assets, and no custodian is needed.
-- **Source:** https://www.fiber.world/docs/concept/payments/hold-invoice
+- **Changed 2026-12-11 (P1-2):** the browser trader's cWBTC invoice is an ordinary invoice created with `P`. Only the maker, which doesn't know `P`, needs a hold invoice.
+  - **Why:** fiber-js 0.10.1 can't make a hold invoice through its typed API. `newInvoice`'s type requires `payment_preimage`, and there's no `settleInvoice` method. An ordinary invoice is the typed path the docs' own example uses.
+  - **Still atomic:** the trader's node reveals `P` only when a payment arrives that meets the invoice. Fiber checks the channel's token, the amount, the hash algorithm, that the lock isn't too short and that the invoice is still open before settling. A cancelled ordinary invoice refuses payments.
+  - **Verified on Testnet:** one swap ran through the swap service with an ordinary trader invoice. The trader never called `settle_invoice`. Its invoice went `Open` → `Paid`, the maker settled with the revealed `P`, the swap completed in 0.84 s, balances moved by exactly the quote, and no TLC was left. An unused ordinary invoice can still be cancelled.
+  - The command-line trader (`swap/protocol/trader.ts`) keeps its hold invoice. Tests can then still play a trader who delays or never settles (P0-4 scenario C), which a modified browser client could do too.
+- **Sources:**
+  - https://www.fiber.world/docs/concept/payments/hold-invoice
+  - https://www.fiber.world/docs/build/sdk/js ("Receive a Payment": an ordinary invoice settles automatically)
+  - Not in the docs, read from source at tag v0.10.1:
+    - `fiber-js/src/index.ts` and `fiber-js/src/types/invoice.ts`: no `settleInvoice`, and `payment_preimage` required;
+    - `crates/fiber-lib/src/fiber/channel.rs`: the final-hop checks;
+    - `crates/fiber-lib/src/utils/payment.rs`: `is_invoice_fulfilled`.
 
 ### D4. The trader generates the secret
 - **Why:** The trader settles first and receives the asset they bought. Settling reveals the secret to the maker, so the maker can always claim its side.
 - **Trade-off:** Until the maker's payment expires, the trader can choose whether to complete the swap. That's a free option against the maker. The trader's 1 h invoice expiry doesn't end this: in v0.10.1 a hold invoice that has received its payment can still be settled after it expires (P0-4 probe). An honest trader's node releases the payment after about **4 h**, and a modified node could wait until the lock ends: **6 h 40 min** with our settings (160 min final expiry + Fiber's 4 h privacy padding; see D13). We limit the risk with short quote windows, spreads and per-trader limits.
+  - **Since P1-2:** the browser trader's ordinary invoice (D3) settles as soon as the cWBTC arrives, so an honest browser trader can't delay. The maker can't tell an ordinary invoice from a hold invoice, though, so a modified client can still delay, and the 6 h 40 min worst case stands.
 - **Source:** https://www.fiber.world/docs/concept/payments/invoice-guide
 
 ### D5. Fiber nodes: `fnn` v0.10.1, version pinned. Native binary locally, Docker on a server

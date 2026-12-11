@@ -4,6 +4,9 @@
 //
 // The browser app will run these steps through fiber-js instead of this RPC
 // client. What carries over as is: the checks (checks.ts) and settings (timing.ts).
+// One difference (D3): the browser makes an ordinary invoice with P in step 2, so
+// its node settles by itself. This script keeps the hold invoice, so tests can
+// play a trader who delays or never settles.
 
 import { type InvoiceResult, parseInvoice, settleInvoice, trader } from "../fiber/fiber.ts";
 import { CWBTC, TESTNET_CURRENCY } from "../units/asset.ts";

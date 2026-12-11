@@ -115,12 +115,12 @@ This order follows the docs' Cross-Chain Hub, which does the same job as our mak
 | # | Who | Step | RPC |
 |---|---|---|---|
 | 1 | Trader | Secret `P` (32 random bytes) and `H = sha256(P)` | — |
-| 2 | Trader | Hold invoice for the cWBTC, `payment_hash = H`, `hash_algorithm = sha256`, final expiry 160 min, expiry 1 h | `new_invoice` |
+| 2 | Trader | Hold invoice for the cWBTC, `payment_hash = H`, `hash_algorithm = sha256`, final expiry 160 min, expiry 1 h. The browser trader creates an ordinary invoice instead, with `payment_preimage = P` and the same settings (D3) | `new_invoice` |
 | 3 | Maker | Checks it: amount, cWBTC script, `H`, SHA-256, payee, final expiry at most 180 min, not about to expire | `parse_invoice` |
 | 4 | Maker | Hold invoice for the CKB, same `H`, SHA-256, final expiry 13 h, expiry 17 h | `new_invoice` |
 | 5 | Trader | Checks it the same way, then pays with `tlc_expiry_limit` 17 h 10 min. The maker's invoice → `Received` | `parse_invoice`, `send_payment` |
 | 6 | Maker | Works out its deadline (the earlier of its invoice expiry and the incoming lock minus 3 h), pays the trader's invoice with `tlc_expiry_limit` = half the time left, then checks the real outgoing lock (unless the trader has already settled). The trader's invoice → `Received` | `list_channels`, `send_payment` |
-| 7 | Trader | Settles with `P` and receives the cWBTC. The maker's payment → `Success`, carrying `P` | `settle_invoice`, `get_payment` |
+| 7 | Trader | Settles with `P` and receives the cWBTC. The maker's payment → `Success`, carrying `P`. With the browser's ordinary invoice, its node does this by itself as soon as the cWBTC arrives | `settle_invoice`, `get_payment` |
 | 8 | Maker | Checks `sha256(P) == H`, then settles and receives the CKB | `settle_invoice` |
 
 On Testnet a swap takes about **1.1 seconds** from step 1 to step 8 (both nodes on one Mac, direct channels). Through the service, 125 swaps started at once completed at **32 swaps per second**, median 2.3 s. At most about **90 payments can be in flight per channel** (P0-7; see PROJECT_STATE).
@@ -148,7 +148,7 @@ Cancelling after `Failed` is safe because the docs define `Failed` as "no unreso
 | C | Trader, after the maker paid; never settles (`STOP_AFTER=6`) | 4 h later, 160 min before the maker's lock ended, the trader's node failed the cWBTC back (`ExpiryTooSoon`); `recover --watch` cancelled and the trader's CKB came back |
 | D | A check fails before anyone settles | `run-swap.ts` cancels both invoices (P0-3 run 2) |
 
-**Offline nodes.** A node only releases held payments while it runs. If the receiver of a held payment is offline when the lock is 160 min from ending, the payer's node force-closes the channel on-chain (v0.10.1 source, `force_close_expiring_offered_tlcs`). For a browser trader who closes the tab mid-swap, that means the maker force-closes the trader's cWBTC channel about 4 h later.
+**Offline nodes.** A node only releases held payments while it runs. If the receiver of a held payment is offline when the lock is 160 min from ending, the payer's node force-closes the channel on-chain (v0.10.1 source, `force_close_expiring_offered_tlcs`). For a browser trader who closes the tab mid-swap, that means the maker force-closes the trader's cWBTC channel about 4 h later. With the browser's ordinary invoice (D3), the trader's node settles the moment the cWBTC arrives, so this only happens if the tab closes after paying the CKB and before the cWBTC arrives. In the P1-2 test that gap was 0.5 s.
 
 ### The swap service (P0-6)
 
@@ -231,7 +231,7 @@ Never published: the maker's RPC (port 8227, D8), its key and password, and the 
 ## Open questions
 
 1. ~~**Browser access to the maker node.**~~ Decided: our own `/wss/` endpoint behind a Cloudflare tunnel (D21). Our `fnn` already listens for WebSocket on its P2P port (`/tcp/8228/ws`, from the startup log), so local development uses `/ws/`. Fiber's WSS guide (linked from Run a Node as "WSS Configuration") sets up `/wss/` with nginx; it's our fallback if the tunnel fails its P1-3 test.
-2. **Hold invoices in fiber-js.** The docs show `settleInvoice` in fiber-js, but they also warn that if the SDK's pinned invoice type requires a preimage, you should use the native JSON-RPC hold-invoice request. This needs checking in fiber-js v0.10.1.
+2. ~~**Hold invoices in fiber-js.**~~ Checked in P1-2. fiber-js 0.10.1's typed API can't make or settle a hold invoice: the type requires a preimage, and there's no `settleInvoice`. 0.11.0-rc2 is the same. Its WASM build does export `settle_invoice`, which its public `invokeCommand` could reach. We don't need that: the browser trader uses an ordinary invoice (D3).
 3. ~~**Swap service API format.**~~ Decided: JSON over HTTP on localhost (D18), with an append-only log file for storage (D16). For browsers it will be published at `api.<domain>` through the tunnel, which provides TLS (D21). Auth, rate limits and CORS are still to be added, in P1-3 and P1-7.
 4. **Email sign-in without custody.** Email sign-in must not give Oppalix control of users' keys; otherwise Oppalix becomes the custodial exchange it's meant to replace. Who holds the key behind an email login, and how the user recovers it, needs research outside the docs.
 5. **Public or private trader channels.** We open channels with `public: true`, as the docs' walkthroughs do. That announces each channel to the Testnet network. For real users, a private channel would reveal less about the trader. The docs only describe private channels together with trampoline routing or the Hosted LSP, not direct payments between two peers. This needs testing before we rely on it.
