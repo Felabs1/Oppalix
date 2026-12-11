@@ -4,7 +4,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CWBTC, encodeScript } from "../units/asset.ts";
-import { checkInvoice, checkPreimage, type Invoice, type InvoiceExpectations, newSecret, sha256Hex } from "./checks.ts";
+import { checkInvoice, type Invoice, type InvoiceExpectations } from "./checks.ts";
+import { checkPreimage, newSecret, sha256Hex } from "./secret.ts";
 import { MAKER_MAX_TRADER_FINAL_MS } from "./timing.ts";
 
 const TRADER = "03c8093c9bae3e7f958db1c64dca8b411de4fff265a4458b48ed0a0b8fee8f9f10";

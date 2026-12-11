@@ -14,7 +14,7 @@
 import { type Channel, findTlc, readyChannelPair } from "../fiber/channels.ts";
 import { cancelInvoice, maker, nodePubkey, trader, waitForPaymentSuccess, waitForReceived } from "../fiber/fiber.ts";
 import type { FiberNode } from "../fiber/rpc.ts";
-import { assertNoProblems, newSecret } from "../protocol/checks.ts";
+import { assertNoProblems } from "../protocol/checks.ts";
 import {
   checkCwbtcInvoice,
   createCkbInvoice,
@@ -22,6 +22,7 @@ import {
   sendPayout,
   settleWithLearnedSecret,
 } from "../protocol/maker.ts";
+import { newSecret } from "../protocol/secret.ts";
 import { MAKER_MAX_TRADER_FINAL_MS, MINUTE } from "../protocol/timing.ts";
 import { checkAndPayCkbInvoice, createCwbtcInvoice, settleCwbtcInvoice } from "../protocol/trader.ts";
 import { UNIT } from "../units/asset.ts";

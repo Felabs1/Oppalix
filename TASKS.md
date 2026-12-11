@@ -43,8 +43,8 @@ In priority order. **P0** is needed for a working hackathon demo, **P1** complet
   - W4 follow-ups, waiting for Felix's decision: shorten the maker's funding timeout; have the app cancel a half-finished opening before starting another; find why the 20:12 opening stalled in the browser
   - [x] W5: the wallet tops up the browser node for the cWBTC reserve, 260 CKB. Done 2026-12-11
   - [x] W6: the maker opens a capped, private cWBTC channel (0.001 cWBTC) only after the trader's CKB channel is ready. Ready on Testnet 2026-12-11
-  - the maker's pubkey built into the app, so the app checks it is talking to our maker
-  - quote and swap screens with clear status
+  - [x] the maker's pubkey built into the app, so the app checks it is talking to our maker: the peer check (W2) and the quote check. Done 2026-12-11
+  - [x] quote and swap screens with clear status. First browser swap completed on Testnet 2026-12-11
   - reconnecting after a dropped WebSocket (D21)
   - one browser node connecting, opening a channel and completing a swap through the Cloudflare tunnel (D21)
 - [ ] **P1-7. Deploy the maker** (added 2026-12-11; comes after P1-3 and before P1-5). Set up as decided in D22:

@@ -7,9 +7,8 @@ import type { Channel, Fiber, Script } from "@nervosnetwork/fiber-js";
 import { CWBTC } from "../../../swap/units/asset.ts";
 import { sameHex } from "../../../swap/units/hex.ts";
 import { connectToMaker, MAKER } from "../fiber/maker.ts";
+import { requestCwbtcChannel } from "../trade/service-api.ts";
 
-// The swap service, through the dev server's proxy (vite.config.ts). P1-7 points this at the deployed one.
-const SERVICE_URL = "/api";
 const ACCEPT_WAIT_MS = 30_000;
 const RETRY_MS = 1_000;
 
@@ -32,23 +31,12 @@ export async function findCwbtcChannel(fiber: Fiber): Promise<Channel | undefine
 type Hex = `0x${string}`;
 const isHex = (text: string | undefined): text is Hex => text !== undefined && /^0x[0-9a-f]+$/i.test(text);
 
-async function requestChannel(traderPubkey: string): Promise<Hex> {
-  const response = await fetch(`${SERVICE_URL}/cwbtc-channels`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ traderPubkey }),
-  });
-  const body: { temporaryChannelId?: string; error?: string } = await response.json().catch(() => ({}));
-  if (!response.ok || !isHex(body.temporaryChannelId))
-    throw new Error(body.error ?? `the swap service answered HTTP ${response.status}`);
-  return body.temporaryChannelId;
-}
-
 /** Has the maker open the channel, then accepts it, naming where the reserve goes back to. Returns its ID. */
 export async function openCwbtcChannel(fiber: Fiber, shutdownScript: Script): Promise<string> {
   await connectToMaker(fiber);
   const { pubkey } = await fiber.nodeInfo();
-  const temporaryChannelId = await requestChannel(pubkey);
+  const { temporaryChannelId } = await requestCwbtcChannel(pubkey);
+  if (!isHex(temporaryChannelId)) throw new Error("the swap service didn't return a channel ID");
   // The maker's OpenChannel message can take a moment to reach this node, so accepting is retried briefly.
   const deadline = Date.now() + ACCEPT_WAIT_MS;
   for (;;) {

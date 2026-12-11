@@ -5,7 +5,7 @@
 
 import { cancelInvoice, trader, waitFor, waitForPaymentSuccess, waitForReceived } from "../fiber/fiber.ts";
 import { errorMessage } from "../units/format.ts";
-import { newSecret } from "./checks.ts";
+import { newSecret } from "./secret.ts";
 import { checkAndPayCkbInvoice, createCwbtcInvoice, settleCwbtcInvoice } from "./trader.ts";
 
 const SERVICE = process.env.SWAP_SERVICE ?? "http://127.0.0.1:8300";

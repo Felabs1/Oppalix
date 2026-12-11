@@ -3,10 +3,11 @@
 // crossOriginIsolated before creating a Fiber instance. So the trader screens only show
 // where that check passes (D23).
 // https://www.fiber.world/docs/build/sdk/wasm-node
-import { CkbChannelPanel } from "./CkbChannelPanel.tsx";
-import { CwbtcChannelPanel } from "./CwbtcChannelPanel.tsx";
+import { CkbChannelPanel } from "./channels/CkbChannelPanel.tsx";
+import { CwbtcChannelPanel } from "./channels/CwbtcChannelPanel.tsx";
 import { NodeStatus } from "./NodeStatus.tsx";
 import { NodeTopUp } from "./NodeTopUp.tsx";
+import { SwapPanel } from "./trade/SwapPanel.tsx";
 import { UseChromeNotice } from "./UseChromeNotice.tsx";
 import { WalletProvider } from "./wallet/WalletProvider.tsx";
 import { WalletStatus } from "./wallet/WalletStatus.tsx";
@@ -22,6 +23,7 @@ export function App() {
         <CkbChannelPanel />
         <NodeTopUp />
         <CwbtcChannelPanel />
+        <SwapPanel />
       </main>
     </WalletProvider>
   );

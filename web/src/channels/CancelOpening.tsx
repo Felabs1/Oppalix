@@ -3,9 +3,9 @@
 // (browsers only allow JoyID's popup right after a click). See wallet/cancel-funding.ts.
 import { ccc } from "@ckb-ccc/connector-react";
 import { useState } from "react";
-import { messageOf } from "./message-of.ts";
-import { buildCancelTx, type CancelTx } from "./wallet/cancel-funding.ts";
-import { sendPreparedTx } from "./wallet/send-prepared.ts";
+import { messageOf } from "../message-of.ts";
+import { buildCancelTx, type CancelTx } from "../wallet/cancel-funding.ts";
+import { sendPreparedTx } from "../wallet/send-prepared.ts";
 
 type Step =
   | { name: "idle" }

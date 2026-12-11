@@ -1,6 +1,7 @@
 // What each side checks before it acts: the other side's invoice (swap steps 3
-// and 5) and the secret the maker learns (step 8). Plain functions with no
-// network calls, so they're easy to test (see checks.test.ts).
+// and 5). The secret the maker learns (step 8) is checked in secret.ts. Plain
+// functions with no network calls or Node-only modules, so the browser app uses
+// them too, and they're easy to test (see checks.test.ts).
 //
 // The rules follow the Fiber docs:
 // - Hold invoices: https://www.fiber.world/docs/concept/payments/hold-invoice
@@ -9,33 +10,9 @@
 //
 // Each check returns a list of problems. An empty list means it passed.
 
-import { createHash, randomBytes } from "node:crypto";
 import { encodeScript, type Script, TESTNET_CURRENCY } from "../units/asset.ts";
 import { formatMinutes } from "../units/format.ts";
-import { fromHex, sameHex, strip0x } from "../units/hex.ts";
-
-// ---------------------------------------------------------------- secrets
-
-/** SHA-256 of a 0x-prefixed hex string, returned as 0x-prefixed hex. */
-export function sha256Hex(hex: string): string {
-  return `0x${createHash("sha256")
-    .update(Buffer.from(strip0x(hex), "hex"))
-    .digest("hex")}`;
-}
-
-/** A fresh 32-byte secret P and its hash H = sha256(P). */
-export function newSecret(): { preimage: string; paymentHash: string } {
-  const preimage = `0x${randomBytes(32).toString("hex")}`;
-  return { preimage, paymentHash: sha256Hex(preimage) };
-}
-
-/** Step 8: the secret we learned must really unlock our hash (the docs' "Preimage Verification"). */
-export function checkPreimage(preimage: string | null | undefined, paymentHash: string): string[] {
-  if (!preimage) return ["the payment succeeded but returned no preimage"];
-  if (!/^0x[0-9a-fA-F]{64}$/.test(preimage)) return [`preimage isn't 32 bytes of hex: ${preimage}`];
-  if (!sameHex(sha256Hex(preimage), paymentHash)) return ["sha256(preimage) doesn't match the payment hash"];
-  return [];
-}
+import { fromHex, sameHex } from "../units/hex.ts";
 
 // ---------------------------------------------------------------- invoices
 

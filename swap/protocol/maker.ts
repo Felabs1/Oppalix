@@ -14,14 +14,8 @@ import {
 } from "../fiber/fiber.ts";
 import { CWBTC, TESTNET_CURRENCY } from "../units/asset.ts";
 import { fromHex, toHex } from "../units/hex.ts";
-import {
-  assertNoProblems,
-  checkInvoice,
-  checkPreimage,
-  finalExpiryDeltaMs,
-  type Invoice,
-  invoiceExpiresAtMs,
-} from "./checks.ts";
+import { assertNoProblems, checkInvoice, finalExpiryDeltaMs, type Invoice, invoiceExpiresAtMs } from "./checks.ts";
+import { checkPreimage } from "./secret.ts";
 import {
   checkExpiryOrder,
   MAKER_FINAL_EXPIRY_MS,

@@ -4,11 +4,13 @@ import { ccc } from "@ckb-ccc/connector-react";
 import { cccA } from "@ckb-ccc/connector-react/advanced";
 import type { Channel } from "@nervosnetwork/fiber-js";
 import { useCallback, useEffect, useState } from "react";
-import { findCwbtcChannel, openCwbtcChannel } from "./channels/cwbtc-channel.ts";
-import { startNode } from "./fiber/node.ts";
-import { messageOf } from "./message-of.ts";
+import { startNode } from "../fiber/node.ts";
+import { messageOf } from "../message-of.ts";
+import { useEvery } from "../use-every.ts";
+import { findCwbtcChannel, openCwbtcChannel } from "./cwbtc-channel.ts";
 
 const POLL_MS = 3_000;
+const READY_POLL_MS = 10_000;
 // cWBTC has 8 decimals, like CKB.
 const cwbtcOf = (amount: string) => ccc.fixedPointToString(BigInt(amount));
 
@@ -32,13 +34,9 @@ export function CwbtcChannelPanel() {
     refresh().catch((error: unknown) => setStep({ name: "failed", message: messageOf(error) }));
   }, [refresh]);
 
-  // Until the channel is ready, check its state every few seconds.
-  const waiting = step.name === "open" && step.channel.state.state_name !== "ChannelReady";
-  useEffect(() => {
-    if (!waiting) return;
-    const timer = setInterval(() => refresh().catch(() => undefined), POLL_MS);
-    return () => clearInterval(timer);
-  }, [waiting, refresh]);
+  // Every few seconds until the channel is ready, then every 10 s, so its balance follows swaps.
+  const ready = step.name === "open" && step.channel.state.state_name === "ChannelReady";
+  useEvery(step.name !== "open" ? undefined : ready ? READY_POLL_MS : POLL_MS, refresh);
 
   if (!signer) return null;
 

@@ -4,11 +4,12 @@
 import { ccc } from "@ckb-ccc/connector-react";
 import type { Channel, CkbJsonRpcTransaction } from "@nervosnetwork/fiber-js";
 import { useCallback, useEffect, useState } from "react";
+import { startNode } from "../fiber/node.ts";
+import { messageOf } from "../message-of.ts";
+import { useEvery } from "../use-every.ts";
+import { signFundingTx, walletFundingLock } from "../wallet/funding.ts";
 import { ChannelState } from "./ChannelState.tsx";
-import { findCkbChannel, MIN_CHANNEL_CKB, parseChannelCkb, prepareCkbChannel } from "./channels/ckb-channel.ts";
-import { startNode } from "./fiber/node.ts";
-import { messageOf } from "./message-of.ts";
-import { signFundingTx, walletFundingLock } from "./wallet/funding.ts";
+import { findCkbChannel, MIN_CHANNEL_CKB, parseChannelCkb, prepareCkbChannel } from "./ckb-channel.ts";
 
 type Step =
   | { name: "checking" }
@@ -19,6 +20,7 @@ type Step =
   | { name: "failed"; message: string };
 
 const POLL_MS = 3_000;
+const READY_POLL_MS = 10_000;
 
 export function CkbChannelPanel() {
   const signer = ccc.useSigner();
@@ -34,13 +36,9 @@ export function CkbChannelPanel() {
     refresh().catch((error: unknown) => setStep({ name: "failed", message: messageOf(error) }));
   }, [refresh]);
 
-  // Until the channel is ready, check its state every few seconds.
-  const waiting = step.name === "open" && step.channel.state.state_name !== "ChannelReady";
-  useEffect(() => {
-    if (!waiting) return;
-    const timer = setInterval(() => refresh().catch(() => undefined), POLL_MS);
-    return () => clearInterval(timer);
-  }, [waiting, refresh]);
+  // Every few seconds until the channel is ready, then every 10 s, so its balance follows swaps.
+  const ready = step.name === "open" && step.channel.state.state_name === "ChannelReady";
+  useEvery(step.name !== "open" ? undefined : ready ? READY_POLL_MS : POLL_MS, refresh);
 
   const run = (doing: string, action: () => Promise<void>) => {
     setStep({ name: "busy", doing });
