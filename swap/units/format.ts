@@ -9,6 +9,11 @@ export function formatAmount(units: bigint): string {
   return fraction ? `${whole}.${fraction}` : `${whole}`;
 }
 
+/** The message of anything thrown: an Error's message, or the value as text. */
+export function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
 /** 5_400_000n -> "90 min" */
 export function formatMinutes(ms: bigint): string {
   return `${Number(ms) / 60_000} min`;

@@ -15,7 +15,8 @@
     "recover": "node swap/cli/recover.ts",
     "status": "node swap/cli/status.ts",
     "service": "node swap/service/server.ts",
-    "trade": "node swap/cli/trade.ts"
+    "trade": "node swap/cli/trade.ts",
+    "measure": "node swap/cli/measure.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

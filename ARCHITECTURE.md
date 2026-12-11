@@ -42,7 +42,7 @@
 | Store | Keeps quotes and swap state in an append-only log file: each action is written before it happens, and the file is replayed on start (D16) |
 | HTTP API | Lets the trader app ask for quotes, start swaps and follow their status (D18) |
 
-It's written in TypeScript (D11). The service and the swap script share the same modules, in six folders of 3 to 8 files each:
+It's written in TypeScript (D11). The service and the swap script share the same modules, in seven folders of 3 to 9 files each:
 
 | Folder | Job |
 |---|---|
@@ -52,13 +52,15 @@ It's written in TypeScript (D11). The service and the swap script share the same
 | `swap/protocol/` | The swap's steps for each side, and the rules both follow |
 | `swap/fiber/` | Talking to a Fiber node |
 | `swap/units/` | cWBTC's script and units, formatting, RPC hex |
+| `swap/measure/` | Measurement logic for P0-7: round summaries, percentiles and the held-round barrier |
 
 | File | Layer | Job |
 |---|---|---|
 | `swap/cli/run-swap.ts` | Entry point | Runs one full swap between the local nodes by calling the trader's and the maker's steps in order, and prints them. `STOP_AFTER=4…7` stops it after that step, like a crash |
 | `swap/cli/recover.ts` | Entry point | The maker's routine after a crash: reads its node, then settles, cancels or waits |
 | `swap/cli/status.ts` | Entry point | One line showing where a swap stands on both nodes; read-only |
-| `swap/cli/trade.ts` | Entry point | `npm run trade`: a trader's whole swap through the API with the local trader node, as the browser app will do it |
+| `swap/cli/trade.ts` | Entry point | `npm run trade`: one trader's swap through the API, printed step by step, then a balance check |
+| `swap/cli/measure.ts` | Entry point | `npm run measure`: sequential, burst and held rounds of 1 CKB swaps through the API; prints a summary per round and saves every swap's timings to `data/` (D19) |
 | `swap/service/server.ts` | Entry point | `npm run service`: the HTTP API on `127.0.0.1:8300`. Checks each request's shape, maps refusals to HTTP codes |
 | `swap/service/service.ts` | Service | What the API asks for: quotes, starting a swap (steps 3 and 4, one at a time), swap status; resumes unfinished swaps on start |
 | `swap/service/runner.ts` | Service | One loop per swap: reads the maker's node, asks `nextStep`, and pays out, settles, cancels or finishes |
@@ -69,13 +71,16 @@ It's written in TypeScript (D11). The service and the swap script share the same
 | `swap/pricing/quote.ts` | Logic | Pricing in exact integers: whole cWBTC units, CKB rounded up to the shannon, the spread, quote expiry |
 | `swap/protocol/maker.ts` | Role | The maker's steps 3, 4, 6 (`planPayout`, then `sendPayout`) and 8, each returning what it learned |
 | `swap/protocol/trader.ts` | Role | The trader's steps 2, 5 and 7. The browser app will do them through fiber-js |
+| `swap/protocol/trade-client.ts` | Role | The trader's whole swap through the service's API, reporting each step. Cancels its own invoice if the swap stops before `P` is revealed |
 | `swap/protocol/checks.ts` | Logic | What each side checks before acting: the other side's invoice, the learned secret |
 | `swap/protocol/timing.ts` | Logic | Lock times: our settings (D13), the maker's deadline, the half-time cap |
 | `swap/protocol/recovery.ts` | Logic | What the maker does after a crash (`recoveryAction`) |
 | `swap/fiber/fiber.ts` | Data access | The two nodes; invoice and payment queries ("not found" becomes `null`); settle, cancel and the waits |
 | `swap/fiber/channels.ts` | Data access | Channel queries: the CKB/cWBTC channel pair, finding a swap's TLC, whether an outgoing TLC is still pending |
 | `swap/fiber/rpc.ts` | Transport | JSON-RPC client. Throws on every error, so a failed call never looks like an empty result |
-| `swap/units/asset.ts`, `format.ts`, `hex.ts` | Logic | cWBTC's script and 8-decimal units; amounts and minutes for people; RPC hex |
+| `swap/units/asset.ts`, `format.ts`, `hex.ts` | Logic | cWBTC's script and 8-decimal units; amounts, minutes and error messages for people; RPC hex |
+| `swap/measure/summary.ts`, `stats.ts` | Logic | A round's summary: completed, swaps per second, median, p95, stage medians, failures, balance check; nearest-rank percentiles (D19) |
+| `swap/measure/barrier.ts` | Logic | Holds a round's swaps until all have arrived or left, or a time limit passes, so they're in flight together (D19) |
 | `*.test.ts` | Tests | Next to the module they test, one per logic module, with real `parse_invoice` output as fixtures |
 
 Imports flow one way: entry points → service → roles → data access → transport, and every layer may use the logic modules. Between folders, the one import that points back is `fiber/` using `protocol/`'s invoice and payment types and `heldTlcDirection`, which are logic. The logic modules never call a node, so they're tested without one.
@@ -114,11 +119,11 @@ This order follows the docs' Cross-Chain Hub, which does the same job as our mak
 | 3 | Maker | Checks it: amount, cWBTC script, `H`, SHA-256, payee, final expiry at most 180 min, not about to expire | `parse_invoice` |
 | 4 | Maker | Hold invoice for the CKB, same `H`, SHA-256, final expiry 13 h, expiry 17 h | `new_invoice` |
 | 5 | Trader | Checks it the same way, then pays with `tlc_expiry_limit` 17 h 10 min. The maker's invoice → `Received` | `parse_invoice`, `send_payment` |
-| 6 | Maker | Works out its deadline (the earlier of its invoice expiry and the incoming lock minus 3 h), pays the trader's invoice with `tlc_expiry_limit` = half the time left, then checks the real outgoing lock. The trader's invoice → `Received` | `list_channels`, `send_payment` |
+| 6 | Maker | Works out its deadline (the earlier of its invoice expiry and the incoming lock minus 3 h), pays the trader's invoice with `tlc_expiry_limit` = half the time left, then checks the real outgoing lock (unless the trader has already settled). The trader's invoice → `Received` | `list_channels`, `send_payment` |
 | 7 | Trader | Settles with `P` and receives the cWBTC. The maker's payment → `Success`, carrying `P` | `settle_invoice`, `get_payment` |
 | 8 | Maker | Checks `sha256(P) == H`, then settles and receives the CKB | `settle_invoice` |
 
-On Testnet a swap takes about **1.1 seconds** from step 1 to step 8 (both nodes on one Mac, direct channels).
+On Testnet a swap takes about **1.1 seconds** from step 1 to step 8 (both nodes on one Mac, direct channels). Through the service, 125 swaps started at once completed at **32 swaps per second**, median 2.3 s. At most about **90 payments can be in flight per channel** (P0-7; see PROJECT_STATE).
 
 ### If a swap stops part-way (P0-4)
 
@@ -140,7 +145,7 @@ Cancelling after `Failed` is safe because the docs define `Failed` as "no unreso
 | A | Maker, after the trader settled (`STOP_AFTER=7`) | `recover` settled in 0.25 s; balances moved as in a normal swap |
 | B | Maker, after the trader paid (`STOP_AFTER=5`) | `recover` cancelled; the trader's payment → `Failed (InvoiceCancelled)`, its CKB back at once |
 | — | Maker, before the trader paid (`STOP_AFTER=4`) | `recover` cancelled the `Open` invoice |
-| C | Trader, after the maker paid; never settles (`STOP_AFTER=6`) | Running: see PROJECT_STATE |
+| C | Trader, after the maker paid; never settles (`STOP_AFTER=6`) | 4 h later, 160 min before the maker's lock ended, the trader's node failed the cWBTC back (`ExpiryTooSoon`); `recover --watch` cancelled and the trader's CKB came back |
 | D | A check fails before anyone settles | `run-swap.ts` cancels both invoices (P0-3 run 2) |
 
 **Offline nodes.** A node only releases held payments while it runs. If the receiver of a held payment is offline when the lock is 160 min from ending, the payer's node force-closes the channel on-chain (v0.10.1 source, `force_close_expiring_offered_tlcs`). For a browser trader who closes the tab mid-swap, that means the maker force-closes the trader's cWBTC channel about 4 h later.
@@ -168,6 +173,11 @@ Every action is logged (D16) before it's taken. On start, the service replays th
 | Service stopped after creating its invoice, then restarted | Resumed the swap; the trader paid 25 s in, and it completed |
 | Service stopped after paying out; the trader settled while it was down | On restart it saw `Success`, checked `P`, settled; completed |
 | `send_payment` repeated on a completed hash | Refused by the node (`Payment session already exists`); nothing moved |
+
+**Measured (P0-7).** One at a time, a swap through the service takes 0.8 to 1.1 s; 125 started at once completed at 32 swaps/s. Three findings:
+- **About 90 payments in flight per channel.** A node's pathfinding lowers a channel's chance of success by a factor of 0.95 for each payment still pending over it, and skips the channel below 1% (v0.10.1 source, `graph.rs`). Past about 90, new payments fail at once with "no path found", before the 125 TLC limit. With 126 held together, 91 or 92 completed and the rest were cancelled safely. This cap is per channel, so it limits one trader's concurrent swaps, not the exchange's.
+- **The maker's node settles a held invoice by itself** within 60 s once it has learned `P` from the trader (v0.10.1 source: `retry_hold_tlc_sets`, on the 60 s `CheckChannels` timer in `network.rs`). It's a backstop if the service is down after the trader settles, as long as the node runs.
+- **Step 6's wait used to miss** a payment the trader settled quickly, blocking that swap for 60 s. Fixed: it now also stops once the payment has finished.
 
 ### The hash must be SHA-256 on both invoices
 

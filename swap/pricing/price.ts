@@ -5,6 +5,7 @@
 // ("Symbol price ticker", "LIMITS"); data-api.binance.vision serves market data only.
 
 import { UNIT } from "../units/asset.ts";
+import { errorMessage } from "../units/format.ts";
 import type { Prices } from "./quote.ts";
 
 const PRICES_URL = `https://data-api.binance.vision/api/v3/ticker/price?symbols=${encodeURIComponent('["BTCUSDT","CKBUSDT"]')}`;
@@ -58,7 +59,7 @@ async function refresh(): Promise<void> {
     latest = { prices: parsePrices(await response.json()), fetchedAtMs: Date.now() };
     lastError = "";
   } catch (err) {
-    lastError = (err as Error).message;
+    lastError = errorMessage(err);
   }
   setTimeout(() => void refresh(), nextMs).unref(); // unref: the timer alone doesn't keep the process running
 }

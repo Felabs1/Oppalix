@@ -9,6 +9,7 @@ import { RpcError } from "../fiber/rpc.ts";
 import { currentPrices, startPriceFeed } from "../pricing/price.ts";
 import { ckbPerBtc, priceSwap, QUOTE_TTL_MS, type Quote, quoteProblem } from "../pricing/quote.ts";
 import { checkCwbtcInvoice, createCkbInvoice } from "../protocol/maker.ts";
+import { errorMessage } from "../units/format.ts";
 import { fromHex } from "../units/hex.ts";
 import { ledger, openJournal, record } from "./journal.ts";
 import { quoteEvent, swapStage } from "./lifecycle.ts";
@@ -29,7 +30,6 @@ export class ServiceError extends Error {
 }
 
 let makerPubkey = "";
-const message = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
 /** Loads the log, starts the price feed, and resumes every unfinished swap. */
 export async function startService(): Promise<{ swaps: number; resumed: number; droppedLastLine: boolean }> {
@@ -47,7 +47,7 @@ export async function requestQuote(traderPubkey: string, maxCkb: bigint): Promis
   try {
     prices = currentPrices(Date.now());
   } catch (err) {
-    throw new ServiceError("unavailable", message(err));
+    throw new ServiceError("unavailable", errorMessage(err));
   }
   const { ckbAmount, cwbtcAmount, problems } = priceSwap(prices, maxCkb);
   if (problems.length > 0) throw new ServiceError("bad_request", problems.join("; "));
@@ -106,7 +106,7 @@ async function startNow(quoteId: string, traderInvoice: string): Promise<Started
     });
   } catch (err) {
     if (err instanceof RpcError && err.code === undefined) throw err; // the node didn't answer: not the trader's fault
-    throw new ServiceError("bad_request", message(err));
+    throw new ServiceError("bad_request", errorMessage(err));
   }
   // Fiber's docs: invoice creation isn't idempotent, so never create a second invoice for a hash.
   if (ledger.swaps.has(paymentHash) || (await getInvoiceStatus(maker, paymentHash)) !== null)

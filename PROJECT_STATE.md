@@ -50,7 +50,7 @@
   - Fiber's default payment hash is blake2b, so both invoices must set SHA-256 (D12).
   - Every payment lock gets a random privacy padding of at least 4 h, up to 14 days by default. That's in Fiber's source, not the docs. The fix is to cap every lock with `tlc_expiry_limit` (D13).
 
-**P0-4: the swap's failure paths.** In progress; scenarios A, B and D verified 2026-12-10:
+**P0-4: the swap's failure paths.** Done: A, B and D verified 2026-12-10, C on 2026-12-11:
 
 | Test | Result |
 |---|---|
@@ -59,8 +59,9 @@
 | A: maker stops after the trader settled | `recover` checked `sha256(P) == H` and settled in 0.25 s |
 | B: maker stops after the trader paid | `recover` cancelled; trader's payment `Failed (InvoiceCancelled)` at once, CKB back |
 | Maker stops before the trader paid | `recover` cancelled the `Open` invoice |
-| C: trader never settles after the maker paid | Running since 20:22 UTC. Expected: the trader's node gives the cWBTC back at about 00:21 UTC (lock 03:02 UTC − 161 min), then `recover --watch` cancels |
+| C: trader never settles after the maker paid | Started 20:22 UTC. At about 00:22 UTC, 160 min before the maker's 03:02 UTC lock ended, the trader's node failed the held cWBTC back (`ExpiryTooSoon`). `recover --watch` then cancelled the maker's invoice, and the trader's CKB came back (`Failed (InvoiceCancelled)`). Balances unchanged: nobody got both assets |
 
+- In C, the trader's own invoice still shows `Received` after its payment was failed back. With no TLC left it can't be settled; it is the trader's side, which stopped on purpose.
 - After a payment fails back, both nodes can still list its TLC as `RemoveAckConfirmed` for a while. The docs say that state is safe to remove, so `recover` and `status` ignore it.
 - The trader's own invoice stays `Open` until its 1 h expiry after a failed swap. Harmless; `trade.ts` (P0-6) now cancels it when a swap stops before `P` is revealed, and the browser app must do the same (P1-3).
 - The success, A, B and step-4 runs were repeated after each code refactor (D15) with identical results.
@@ -89,6 +90,43 @@
 - Channels now: CKB trader 740.83 / maker 159.17; cWBTC trader 1.30000125 / maker 48.69999875. The only payments still held are scenario C's.
 - Checks: `npm run typecheck`, `npm run lint` and `npm test` (58 of 58) are clean. Every code file is under 150 lines except `run-swap.ts` (D15).
 
+**P0-7: measuring swaps.** Done 2026-12-11. All swaps spend 1 CKB and go through the service (D19); raw timings are in `data/measure-*.json`.
+
+First run, with `npm run measure -- --sequential 20 --bursts 10,25,50,125,130`:
+
+| Round | Completed | Duration | Swaps/s | Median | p95 | Stuck in step 6 | Most held at once (estimate) |
+|---|---|---|---|---|---|---|---|
+| 20 one after another | 20 of 20 | 17.10 s | 1.17 | 0.80 s | 1.06 s | 0 | 1 |
+| Burst of 10 | 10 of 10 | 1.13 s | 8.87 | 0.91 s | 1.13 s | 0 | 10 |
+| Burst of 25 | 25 of 25 | 21.69 s | 1.15 | 1.23 s | 1.38 s | 1 | 25 |
+| Burst of 50 | 50 of 50 | 15.91 s | 3.14 | 1.37 s | 15.79 s | 8 | 49 |
+| Burst of 125 | 125 of 125 | 9.18 s | 13.61 | 2.92 s | 3.77 s | 3 | 65 |
+| Burst of 130 | 130 of 130 | 61.52 s | 2.11 | 2.97 s | 4.09 s | 5 | 73 |
+
+After the step-6 fix, with `--bursts 50,125 --held 126`, then `--held 126` again from clean channels:
+
+| Round | Completed | Duration | Swaps/s | Median | p95 | Failed |
+|---|---|---|---|---|---|---|
+| Burst of 50 | 50 of 50 | 2.15 s | 23.21 | 1.60 s | 2.12 s | 0 |
+| Burst of 125 | 125 of 125 | 3.88 s | 32.26 | 2.34 s | 3.67 s | 0 |
+| Held round of 126 | 92 of 126 | 4.61 s | 19.96 | 4.06 s | 4.61 s | 34: the trader's `send_payment` refused, "no path found" |
+| Held round of 126, 0 TLCs at the start | 91 of 126 | 10.18 s | 8.94 | 8.95 s | 10.08 s | 34 as above; 1 where the maker's payout was refused the same way |
+
+- **Every round ended clean.** No TLC was left held, the service's stages matched, and the trader's balances moved by exactly the quoted totals. Nobody got both assets in any failure.
+- **Step-6 bug, found and fixed.** In the first run, 17 swaps took 6 to 60 s: after paying out, the service waited for its cWBTC TLC to show, but the trader had already settled it. Since a round lasts as long as its slowest swap, these set the swaps/s of the 25, 50 and 130 rounds. The service now also stops waiting once the payment has finished (D18). Afterwards, no swap stuck, and the 125 burst went from 13.6 to 32.3 swaps/s.
+- **Fiber settled those 17 swaps itself (v0.10.1 source).** When the trader settles, the maker's node stores `P` (`channel.rs`), and every 60 s its `CheckChannels` timer settles any held invoice whose `P` it knows (`retry_hold_tlc_sets`, `network.rs`). All 17 were settled at `hh:mm:29.87`, in batches exactly 60 s apart.
+- **The real limit is about 90 payments in flight per channel, not 125 (v0.10.1 source, `graph.rs`).**
+  - **The cap:** a node's pathfinding multiplies a channel's chance of success by 0.95 for each payment it still has pending over that channel, and skips the channel below 1% (`DEFAULT_MIN_PROBABILITY`). 0.95^90 is under 1%, so the next payment gets "no path found" at once.
+  - **Observed:** we saw 91 or 92 held together, on both channels: the trader's CKB payments and the maker's payouts. The one or two over 90 are probably payments started at the same moment; that part isn't verified.
+  - **The 125 TLC limit:** `max_tlc_number_in_flight` is never reached this way.
+  - **Ruled out:** leftover TLCs from the previous round. Fulfilled TLCs do still count toward the 125 limit until the channel drops them (`is_fail_remove_confirmed` only excludes failed ones), but the rerun from 0 TLCs gave the same result.
+- **Failure mode past the limit is safe.** A refused trader payment stops the swap at once: the trader cancels its own invoice, and the service cancels its invoice when the 60 s window ends. A refused payout leaves a `Failed` payment on the maker's node; the service cancelled 5 s later, and the trader's CKB came back.
+- **Bursts don't fill the channel.** The service starts swaps one at a time, so early swaps finish while later ones start. A held round (D19) keeps them in flight together.
+- **Where the time goes:** paying out takes about 0.5 s and settling about 0.25 s, mostly polling (D19). Quote and start grows with the burst: a median of 28 ms one at a time, 1.6 s for 125 at once.
+- **Liquidity used:** the trader has paid 618.5 CKB in all P0-7 runs, so its side of the CKB channel is down to 105.71 CKB. More swaps need CKB moved back to the trader's side.
+- The log holds 803 swaps (732 completed, 71 cancelled) and none unfinished.
+- Channels now: CKB trader 105.71 / maker 794.29; cWBTC trader 1.50001948 / maker 48.49998052. No TLCs held.
+
 ## Broken
 
 Nothing known.
@@ -97,7 +135,7 @@ Nothing known.
 
 | Item | What the docs say | How we handle it |
 |---|---|---|
-| Throughput | No trades-per-second figure anywhere | First measurement: one swap takes about 1.1 s end to end, by script or through the service (two local nodes, direct channels, one swap at a time). Concurrent swaps not measured yet (P0-7) |
+| Throughput | No trades-per-second figure anywhere | Measured on one Mac with one channel pair (P0-7): one swap takes about 0.8 to 1.1 s end to end; 125 started at once completed at 32.3 swaps/s, median 2.3 s. At most about 90 payments can be in flight per channel, set by Fiber's pathfinding, not the 125 TLC limit |
 | "No wrapped assets" | The Cross-Chain Hub swaps "wrapped BTC on CKB" for native BTC on Lightning | Don't claim it; research other paths |
 | Payjoin privacy | Not mentioned in the Fiber or Nervos docs | Research item |
 | Free-option risk | The final-hop TLC expiry is at least about 160 minutes, and Fiber adds at least 4 h of privacy padding (source, not docs). The trader's 1 h invoice expiry doesn't stop a late settle (P0-4 probe). So a trader can delay settling by about 4 h with an honest node, and up to 6 h 40 min with a modified one | Short quote windows, spreads and per-trader limits (D4, D13) |
@@ -111,7 +149,7 @@ Nothing known.
 
 ## Next
 
-Finish **P0-4** in [TASKS.md](TASKS.md) when scenario C ends, then **P0-7**: measure repeated and concurrent swaps through the service.
+P0 is done. Next: the **P1** tasks in [TASKS.md](TASKS.md), starting with P1-1 (the web framework, and how browser traders reach the maker).
 
 ## Hackathon
 

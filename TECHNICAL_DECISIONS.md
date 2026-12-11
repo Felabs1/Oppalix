@@ -89,15 +89,15 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
 - **Decided:** 2026-12-10, during P0-4.
 
 ### D15. Code layout and checks: one job per file, Biome for format and lint
-- **Folders:** 3 to 10 files per folder, one level deep. Since 2026-12-11, `swap/` has six: `cli`, `service`, `pricing`, `protocol`, `fiber`, `units`. Each test sits next to its module.
+- **Folders:** 3 to 10 files per folder, one level deep. Since 2026-12-11, `swap/` has seven: `cli`, `service`, `pricing`, `protocol`, `fiber`, `units` and, from P0-7, `measure`. Each test sits next to its module.
 - **Layers:** files are grouped by layer (ARCHITECTURE.md, "Swap service"):
-  - entry points (`run-swap`, `recover`, `status`, `server`, `trade`) call the service or the roles;
+  - entry points (`run-swap`, `recover`, `status`, `server`, `trade`, `measure`) call the service or the roles;
   - the service (`service`, `runner`, `journal`) runs the swaps (D18);
-  - roles (`maker`, `trader`) do one swap step per function and print nothing;
+  - roles (`maker`, `trader`) do one swap step per function and print nothing; `trade-client` runs the trader's steps through the service's API;
   - data access (`fiber`, `channels`, `store`, `price`) wraps the node calls, the log file and the price feed;
   - `rpc` is the transport;
-  - logic (`checks`, `timing`, `recovery`, `quote`, `lifecycle`, `asset`, `format`, `hex`) is pure and tested without a node.
-- **Size rule:** a code file over 150 lines is reviewed for parts that can become reusable modules, split only along real responsibilities. Accepted exception: `run-swap.ts` (about 200 lines, mostly the printed 8-step walkthrough), kept whole on 2026-12-10. Revisit in P0-7, which needs the same step sequence without printing.
+  - logic (`checks`, `timing`, `recovery`, `quote`, `lifecycle`, `summary`, `stats`, `barrier`, `asset`, `format`, `hex`) is pure and tested without a node.
+- **Size rule:** a code file over 150 lines is reviewed for parts that can become reusable modules, split only along real responsibilities. Accepted exception: `run-swap.ts` (about 200 lines, mostly the printed 8-step walkthrough), kept whole on 2026-12-10. P0-7 measures through the service instead (`trade-client.ts`), so `run-swap.ts` stays the printed walkthrough.
 - **Checks:**
   - `npm run typecheck` runs `tsc` with `strict`, `noUnusedLocals` and `noUnusedParameters`.
   - `npm run lint` runs Biome 2.6.10 (`biome check`: format, recommended lint rules, import order); `npm run lint:fix` applies its safe fixes.
@@ -181,12 +181,15 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
 - **Rules on top of D14:**
   - An invoice still `Open` after the payment window is cancelled, so it can't be paid later.
   - `paying_out` is logged after the time checks pass and right before `send_payment`.
+  - After paying, the service waits until its cWBTC TLC shows in the channel, to check the real lock, or until the payment has finished. A payment that's already `Success` means the trader settled and the maker holds `P`, so there's no lock left to check (fixed in P0-7: the wait used to miss such payments and time out after 60 s).
+  - A payout refused by pathfinding ("no path found") still leaves a `Failed` payment on the node, so it isn't treated as "nothing sent": the loop retries 5 s later, sees `Failed` and cancels. Safe, 5 s slower (seen in P0-7).
   - If `paying_out` is logged but the node has no payment for `H`, the swap ends in `alert`: never pay twice.
   - If the node answers `send_payment` with an RPC error and holds no payment or TLC for `H`, nothing was sent, so the swap is cancelled and the trader's CKB goes back.
   - If the real outgoing lock fails its check after paying, the service logs an alert but carries on: the payment can't be taken back, and settling is still the maker's best move.
+- **Found in P0-7 (v0.10.1 source, not the docs):** when the trader settles, the maker's node stores `P` (`channel.rs`), and every 60 s its `CheckChannels` timer settles any held invoice whose `P` it knows (`retry_hold_tlc_sets`, `network.rs`). So the CKB invoice gets settled within 60 s even without the service. `nextStep` already treats that as completed ("the maker already settled its invoice").
 - **Probe, 2026-12-11:** a second `send_payment` for a hash whose payment had succeeded was refused with `Payment session already exists … status: Success`, and nothing moved. So the node also refuses that duplicate. Not tested: a hash whose earlier payment `Failed`.
 - **Trade-offs (known debt):**
-  - Polling costs 3 RPC calls per active swap every 250 ms. P0-7 will measure it.
+  - Polling costs 3 RPC calls per active swap every 250 ms. P0-7 measured swap times, not the RPC load itself: with 125 started at once, quote and start took 1.6 s at the median, against 28 ms one at a time.
   - Liquidity isn't reserved per quote. Two quotes can count on the same cWBTC; the later payout then fails, and that swap is cancelled with the trader's CKB returned.
   - No auth or rate limit, which is acceptable only while the API is on localhost. Each quote adds a log line, so spam would grow the log (D16).
   - One service process per maker node and log file. Two would break "one loop per hash".
@@ -195,6 +198,26 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
   - https://www.fiber.world/docs/build/community-sdk/fiber-checkout (invoice creation not idempotent)
   - https://www.fiber.world/docs/api-reference/payments/payment and https://www.fiber.world/docs/api-reference/payments/invoice
 - **Decided:** 2026-12-11, during P0-6. The settings were approved by Felix in the P0-6 plan.
+
+### D19. How we measure swaps (P0-7)
+- **What runs:** `npm run measure` makes swaps through the swap service exactly as a trader would (`trade-client.ts`), with the local trader node. A sequential round runs swaps one after another; a burst starts them all at once. A held round starts them all at once too, but each swap waits after receiving its cWBTC until every other swap has too, or has failed, or 30 s have passed (`swap/measure/barrier.ts`). That keeps them all in flight together, which a burst doesn't (below); its swap times include the wait. Every swap spends 1 CKB, the service's minimum, to save liquidity.
+- **Definitions:**
+  - Swap time: from the quote request until the trader's CKB payment shows `Success`, which means the maker has settled. Stage times split it at each step of the swap flow.
+  - Swaps per second: completed swaps ÷ the round's duration, from the first start to the last finish, failures included.
+  - Median and p95: nearest-rank (`swap/measure/stats.ts`). The median of an even count is the lower of the two middle values.
+- **Checks after each round:** no TLC of the round still holds funds; the service reports every swap finished; the trader's channel balances moved by exactly the total of the completed quotes.
+- **What the numbers don't show:**
+  - Both nodes run on one Mac: one trader, one maker, one pair of direct channels, no network delay. That gives the ceiling for one channel pair, not for the exchange.
+  - Every wait polls every 250 ms: the trader's waits (`fiber.ts`) and the service's loop (`runner.ts`). A swap waits about four times in a row, so polling is most of a swap's time, and stage times come in steps of about 250 ms.
+  - The docs' limit is 125 TLCs in flight per channel: `max_tlc_number_in_flight` is "the maximum number of in-flight TLCs our side will accept from the peer", 125 by default and fixed when the channel opens. Each swap holds one TLC in each channel.
+  - The limit we actually hit is lower: about 90 payments pending per channel. Each pending payment multiplies the channel's chance of success in pathfinding by 0.95, and below 1% the channel is skipped (v0.10.1 source, `graph.rs`). Measured: 91 and 92 held together, then "no path found".
+  - A burst doesn't put all its swaps in flight at once: the service starts them one at a time, and early swaps finish while later ones start. In the first run, a burst of 130 held at most about 73 at once; held rounds were added for that.
+  - A round's duration ends with its slowest swap, so one stuck swap sets the round's swaps per second.
+- **Sources:**
+  - https://www.fiber.world/docs/api-reference/channels/channel (`open_channel`, `accept_channel`)
+  - Nearest-rank method: Wikipedia, "Percentile" (not a Fiber doc)
+  - Fiber v0.10.1 source, `crates/fiber-lib/src/fiber/network.rs` (`CHECK_CHANNELS_INTERVAL`, `retry_hold_tlc_sets`), `channel.rs` (`store_preimage` on a fulfilled TLC; the TLC count check), `graph.rs` (`eval_and_update`, `DEFAULT_MIN_PROBABILITY`, `ChannelStatElem`) and `crates/fiber-types/src/channel.rs` (`is_fail_remove_confirmed`)
+- **Decided:** 2026-12-11, in the P0-7 plan approved by Felix.
 
 ## Open decisions
 

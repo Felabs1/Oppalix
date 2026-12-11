@@ -7,6 +7,7 @@ import { hasOutgoingTlc } from "../fiber/channels.ts";
 import { cancelInvoice, getInvoiceStatus, getPayment, maker, sleep } from "../fiber/fiber.ts";
 import { RpcError } from "../fiber/rpc.ts";
 import { planPayout, sendPayout, settleWithLearnedSecret } from "../protocol/maker.ts";
+import { errorMessage } from "../units/format.ts";
 import { ledger, record } from "./journal.ts";
 import { nextStep, type Outcome, type Swap } from "./lifecycle.ts";
 
@@ -17,7 +18,6 @@ const running = new Set<string>(); // one loop per swap, so two never act on the
 const lastErrors = new Map<string, string>();
 
 const now = (): string => new Date().toISOString();
-const message = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
 /** The error the swap's loop last hit, if it's still retrying. */
 export function lastError(paymentHash: string): string | undefined {
@@ -39,8 +39,8 @@ async function runSwap(paymentHash: string): Promise<void> {
       await advance(swap);
       lastErrors.delete(paymentHash);
     } catch (err) {
-      lastErrors.set(paymentHash, message(err));
-      console.error(`[${now()}] ${paymentHash}: ${message(err)}; trying again in ${RETRY_MS / 1000} s`);
+      lastErrors.set(paymentHash, errorMessage(err));
+      console.error(`[${now()}] ${paymentHash}: ${errorMessage(err)}; trying again in ${RETRY_MS / 1000} s`);
       await sleep(RETRY_MS);
     }
   }
@@ -87,7 +87,7 @@ async function payOut(swap: Swap): Promise<void> {
       (await getPayment(maker, swap.paymentHash)) === null &&
       !(await hasOutgoingTlc(maker, swap.paymentHash))
     )
-      return cancel(swap.paymentHash, `the maker's node refused the payout: ${message(err)}`);
+      return cancel(swap.paymentHash, `the maker's node refused the payout: ${errorMessage(err)}`);
     throw err;
   }
 }

@@ -154,6 +154,19 @@ npm run trade -- 10 --pause-before-settle 25 # same, after the maker has paid ou
 
 The API and its settings are in [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md), D18. `PORT` and `SWAP_LOG` change the port and the log file.
 
+### 10. Measure swaps
+
+With the service running and no other swaps going on:
+
+```bash
+npm run measure -- --sequential 20 --bursts 10,25,50   # every swap spends 1 CKB
+npm run measure -- --held 126                          # all in flight together, past the in-flight cap
+```
+
+A burst starts its swaps at once, but the early ones finish while later ones start. In a held round each swap waits after receiving its cWBTC until the others have too (or failed, or 30 s passed), so they're all in flight together. Its swap times include that wait.
+
+For each round it prints the completed count, swaps per second, median and p95 swap time, each stage's median and any failures. It also checks that nothing is left held and that the balances moved exactly as quoted. Every swap's timings are saved to `data/measure-<time>.json`. How it measures, and what the numbers don't show: [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md), D19.
+
 ## Documents
 
 | File | Contents |

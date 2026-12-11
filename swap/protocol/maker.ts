@@ -103,29 +103,40 @@ export async function planPayout(swap: PayoutSwap): Promise<PayoutPlan> {
 }
 
 /**
+ * What step 6 saw after paying: the real outgoing lock and its check, or the
+ * payment already finished before its TLC showed in the channel (P0-7). Then
+ * there's no lock left to check: `Success` means the trader settled, so the
+ * maker holds P; `Failed` means nothing was paid.
+ */
+export type PayoutSent =
+  | { seen: "lock"; outgoingLockMs: bigint; problems: string[] }
+  | { seen: "finished"; status: "Success" | "Failed"; problems: [] };
+
+/**
  * Step 6, second half: pays the trader's invoice with the planned cap, then
  * reads the real outgoing lock from the channel and checks it ends in time.
  * The payment can't be taken back, so a failed check is returned, not thrown.
  */
-export async function sendPayout(
-  swap: PayoutSwap,
-  plan: PayoutPlan,
-): Promise<{ outgoingLockMs: bigint; problems: string[] }> {
+export async function sendPayout(swap: PayoutSwap, plan: PayoutPlan): Promise<PayoutSent> {
   await maker.call("send_payment", {
     invoice: swap.traderInvoice,
     final_tlc_expiry_delta: toHex(plan.outgoingDeltaMs),
     tlc_expiry_limit: toHex(plan.limitMs),
   });
-  const outgoing = await waitFor("the maker's cWBTC payment to appear in its channel", () =>
-    findTlc(maker, swap.traderPubkey, "cWBTC", swap.paymentHash),
-  );
-  const outgoingLockMs = fromHex(outgoing.expiry);
+  const seen = await waitFor("the maker's cWBTC payment to show in its channel, or to finish", async () => {
+    const tlc = await findTlc(maker, swap.traderPubkey, "cWBTC", swap.paymentHash);
+    if (tlc) return { tlc };
+    const status = (await getPayment(maker, swap.paymentHash))?.status;
+    return status === "Success" || status === "Failed" ? { status } : undefined;
+  });
+  if (seen.tlc === undefined) return { seen: "finished", status: seen.status, problems: [] };
+  const outgoingLockMs = fromHex(seen.tlc.expiry);
   const problems = checkExpiryOrder({
     makerDeadlineMs: plan.deadlineMs,
     outgoingTlcExpiryMs: outgoingLockMs,
     nowMs: BigInt(Date.now()),
   });
-  return { outgoingLockMs, problems };
+  return { seen: "lock", outgoingLockMs, problems };
 }
 
 /**

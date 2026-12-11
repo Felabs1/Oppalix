@@ -25,7 +25,7 @@ import {
 import { MAKER_MAX_TRADER_FINAL_MS, MINUTE } from "../protocol/timing.ts";
 import { checkAndPayCkbInvoice, createCwbtcInvoice, settleCwbtcInvoice } from "../protocol/trader.ts";
 import { UNIT } from "../units/asset.ts";
-import { formatAmount } from "../units/format.ts";
+import { errorMessage, formatAmount } from "../units/format.ts";
 import { fromHex } from "../units/hex.ts";
 
 const CKB_AMOUNT = 10n * UNIT; // the trader pays 10 CKB...
@@ -119,6 +119,8 @@ try {
   const plan = await planPayout(payoutSwap);
   assertNoProblems("maker's time check", plan.problems);
   const sent = await sendPayout(payoutSwap, plan);
+  // This script's trader hasn't settled yet, so a payment that finished first has failed.
+  if (sent.seen === "finished") throw new Error(`the maker's payment ended ${sent.status} before its lock showed`);
   assertNoProblems("maker's check of the real lock", sent.problems);
 
   await waitForReceived(trader, maker, paymentHash);
@@ -152,7 +154,7 @@ try {
 
   note(`OK: sha256(learned P) = H | maker's invoice: Paid | trader's payment: Success, fee ${traderPayment.fee}`);
 } catch (err) {
-  console.error(`\nSWAP STOPPED: ${(err as Error).message}`);
+  console.error(`\nSWAP STOPPED: ${errorMessage(err)}`);
   if (secretRevealed) {
     // P is out: the maker must still settle its CKB invoice, or it loses the CKB.
     // recover.ts reads P from the maker's own payment, so we don't print it here.
@@ -165,7 +167,7 @@ try {
         await cancelInvoice(node, paymentHash);
         console.error(`  cancelled the ${name}'s invoice; any held payment returns to its sender`);
       } catch (e) {
-        console.error(`  couldn't cancel the ${name}'s invoice: ${(e as Error).message}`);
+        console.error(`  couldn't cancel the ${name}'s invoice: ${errorMessage(e)}`);
       }
     }
   }
