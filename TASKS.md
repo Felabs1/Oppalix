@@ -58,7 +58,7 @@ In priority order. **P0** is needed for a working hackathon demo, **P1** complet
   - Install, each step approved first: `fnn` v0.10.1 for Linux x86_64, a fresh maker key funded from the faucets, the swap service and `cloudflared`. Decide Docker or the native binary (D5).
   - Put the web app on free static hosting.
   - Measure swap time and data use from the VM.
-- [ ] **P1-4. Email sign-in (proposal):** research how users can sign in with an email address while keeping control of their keys, then decide O7 in [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md) and build it.
+- ~~**P1-4. Email sign-in (proposal):** research how users can sign in with an email address while keeping control of their keys, then decide O7 in [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md) and build it.~~ Removed for now by Felix, 2026-12-12: not part of the core flow.
 - [ ] **P1-5. Test with real users** from the Nervos community and collect feedback.
 - [ ] **P1-6. Finish quest fields 10 and 14** with real results, and submit by 2026-12-17 (deadline 2026-12-19).
 
