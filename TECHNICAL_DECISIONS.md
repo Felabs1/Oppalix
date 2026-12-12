@@ -319,7 +319,7 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
 - **Why the stored key:** without `ckbSecretKey`, fiber-js makes a new random CKB key on every start and doesn't keep it (`wasm-lib.rs`, v0.10.1 source). Funds at the old key's address would be lost.
 - **Risks:**
   - **This departs from D7 and the docs' advice** to keep funds in the wallet. The docs say an app that manages the CKB key "must also handle local encryption, backup, recovery, and fund security".
-  - **How the keys are kept (W2):** in the site's local storage, unencrypted, with no backup yet.
+  - **How the keys are kept (W2):** in the site's local storage, unencrypted, with no backup. Kept that way on purpose (D32).
   - **What stays in the browser key:** the change from the reserve transfer. If the user clears browser data, that change is lost. The channel balances and reserves aren't: S1 showed a cooperative close sends the accepting side's funds to the shutdown script it named, which here is the wallet.
   - **Trader minimum:** about 385 CKB plus the trade amount in the wallet. Both reserves come back when the channels close.
 - **Sources:**
@@ -479,6 +479,12 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
 - **Trade-off:** that CKB can't be traded. It only comes free by destroying the DOBs or moving those tokens, so the dollar total now includes value that isn't spendable.
 - **Still different from JoyID:** the dollar figure. Oppalix uses Binance's price (D17), about $0.0013 per CKB on 2026-12-12; JoyID's figure works out to about $0.00047, from a source we haven't found. Felix, 2026-12-12: "Keep Binance's price", the price Oppalix quotes trades at.
 - **Decided:** 2026-12-12, by Felix ("Yes, build it").
+
+### D32. No passphrase and no key backup for the browser node (P1-3)
+- **What:** the browser node's keys stay as D24 keeps them: made once and stored in the site's local storage, unencrypted, with no backup. The trader never sees or handles them.
+- **Why:** Felix, 2026-12-12: Oppalix must be simple for everyone, and most of the time users shouldn't know they're working under Fiber. The hackathon committee's rules say to build the core flow first and not to turn AI suggestions into extra screens. A passphrase lock built and checked that day put a screen in front of every trader, so it was removed before it was committed.
+- **Trade-off:** the risk recorded in D24 stays. Anything that can read the browser's site data can copy the keys, and clearing that data loses them. The docs say an app that manages the CKB key "must also handle local encryption, backup, recovery, and fund security" (https://www.fiber.world/docs/build/sdk/wasm-node, Key Management).
+- **Decided:** 2026-12-12, by Felix ("Yes, undo it").
 
 ## Open decisions
 

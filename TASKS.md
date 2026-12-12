@@ -50,7 +50,7 @@ In priority order. **P0** is needed for a working hackathon demo, **P1** complet
   - [x] selling cWBTC back for CKB (D28). Felix's sell from Chrome completed on Testnet 2026-12-12
   - [ ] the header's wallet button and menu (D29). Built 2026-12-12; waiting for Felix's check in Chrome
   - [x] withdrawing to the wallet: a cooperative close of both channels, then the node's own CKB and cWBTC (D30). Felix's withdrawal from Chrome completed on Testnet 2026-12-12, and "Your balances" shows the cWBTC it returned
-  - [ ] the keys: passphrase encryption, an encrypted backup and a restore (step 3 of the withdrawing and keys plan)
+  - ~~the keys: passphrase encryption, an encrypted backup and a restore~~ Dropped 2026-12-12 by Felix: it puts a screen in front of every trader (D32)
   - one browser node connecting, opening a channel and completing a swap through the Cloudflare tunnel (D21)
 - [ ] **P1-7. Deploy the maker** (added 2026-12-11; comes after P1-3 and before P1-5). Set up as decided in D22:
   - Felix creates the VM in Europe and the tunnel in Cloudflare.
