@@ -1,0 +1,53 @@
+/* The box under the Buy button: the quote's terms, or the swap's steps. */
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-box);
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.row dt {
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.row dd {
+  font-weight: 500;
+  text-align: right;
+}
+
+.rule {
+  block-size: 1px;
+  background: var(--line);
+}
+
+.total,
+.total dt,
+.total dd {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.progress {
+  display: grid;
+  gap: 8px;
+  padding-inline-start: 22px;
+  color: var(--muted);
+}
+
+.progress li[data-done] {
+  color: var(--ink);
+}
+
+.progress li[data-done]::marker {
+  content: "✓  ";
+  color: var(--up);
+}

@@ -1,0 +1,66 @@
+/* The header's wallet button and its menu (WalletMenu.tsx). The button reuses the header's pill. The menu
+   hangs under the button with CSS anchor positioning, which Chromium has (the app is Chromium only, D23);
+   without it the browser shows the popover in the middle of the screen. */
+.connect {
+  block-size: 52px;
+  padding: 0 22px;
+}
+
+.button {
+  anchor-name: --wallet-button;
+  color: var(--ink);
+}
+
+/* Only style the open menu: a closed popover must keep the browser's display: none. */
+.menu:popover-open {
+  position-anchor: --wallet-button;
+  inset: auto;
+  top: anchor(bottom);
+  right: anchor(right);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  inline-size: min(340px, calc(100vw - 32px));
+  margin: 8px 0 0;
+  padding: 20px;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-box);
+  box-shadow: 0 12px 32px light-dark(rgb(17 17 19 / 12%), rgb(0 0 0 / 50%));
+}
+
+.wallet {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.wallet img {
+  border-radius: 50%;
+}
+
+.address {
+  font-family: var(--font-code);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  padding: 12px;
+  background: var(--chip);
+  border-radius: var(--radius);
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.row span,
+.note {
+  font-size: 14px;
+  color: var(--muted);
+}

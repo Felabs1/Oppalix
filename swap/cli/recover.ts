@@ -26,8 +26,8 @@ import {
   readHashArgs,
   sleep,
 } from "../fiber/fiber.ts";
-import { settleWithLearnedSecret } from "../protocol/maker.ts";
-import { type InvoiceStatus, recoveryAction } from "../protocol/recovery.ts";
+import { settleWithLearnedSecret } from "../maker/maker.ts";
+import { type InvoiceStatus, recoveryAction } from "../maker/recovery.ts";
 
 const { paymentHash, watch } = readHashArgs("recover");
 const POLL_MS = 30_000;

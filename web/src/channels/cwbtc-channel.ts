@@ -3,14 +3,18 @@
 // reserve, paid from the CKB the wallet sent it (W5). The reserve goes back to the shutdown script, the
 // trader's wallet, when the channel closes (S1). accept_channel:
 // https://www.fiber.world/docs/api-reference/channels/channel
-import type { Channel, Fiber, Script } from "@nervosnetwork/fiber-js";
+import { cccA } from "@ckb-ccc/connector-react/advanced";
+import type { Fiber, Script } from "@nervosnetwork/fiber-js";
 import { CWBTC } from "../../../swap/units/asset.ts";
 import { sameHex } from "../../../swap/units/hex.ts";
-import { connectToMaker, MAKER } from "../fiber/maker.ts";
+import { connectToMaker } from "../fiber/maker.ts";
 import { requestCwbtcChannel } from "../trade/service-api.ts";
 
 const ACCEPT_WAIT_MS = 30_000;
 const RETRY_MS = 1_000;
+
+/** Testnet cWBTC's type script in CCC's form, to find cWBTC cells on CKB (the wallet's, the node's). */
+export const CWBTC_TYPE = cccA.JsonRpcTransformers.scriptTo(CWBTC as cccA.JsonRpcScript);
 
 /** Whether a channel's token is Testnet cWBTC. */
 export function isCwbtc(script: { code_hash: string; hash_type: string; args: string } | undefined): boolean {
@@ -20,12 +24,6 @@ export function isCwbtc(script: { code_hash: string; hash_type: string; args: st
     script.hash_type === CWBTC.hash_type &&
     sameHex(script.args, CWBTC.args)
   );
-}
-
-/** The cWBTC channel with the maker, if there is one. */
-export async function findCwbtcChannel(fiber: Fiber): Promise<Channel | undefined> {
-  const { channels } = await fiber.listChannels({ pubkey: MAKER.pubkey });
-  return channels.find((channel) => isCwbtc(channel.funding_udt_type_script));
 }
 
 type Hex = `0x${string}`;

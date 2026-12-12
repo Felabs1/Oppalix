@@ -7,7 +7,7 @@ import { countOf, type RoundEnd, type SwapRecord, summarizeRound } from "./summa
 const completed = (total: number, ckb: bigint): SwapRecord => ({
   ckbAmount: ckb,
   cwbtcAmount: 3n,
-  at: { started: 40, paid: 45, cwbtc_held: total - 260, settled: total - 5, completed: total },
+  at: { started: 40, paid: 45, payout_held: total - 260, settled: total - 5, completed: total },
 });
 const records: SwapRecord[] = [
   completed(800, 95n),

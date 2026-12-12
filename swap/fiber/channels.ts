@@ -1,8 +1,11 @@
 // The channels between our nodes, and the payments (TLCs) they hold.
 // Fields follow list_channels in https://www.fiber.world/docs/api-reference
 
-import { heldTlcDirection } from "../protocol/recovery.ts";
+import { heldTlcDirection } from "../maker/recovery.ts";
 import { CWBTC } from "../units/asset.ts";
+import { formatAmount } from "../units/format.ts";
+import { fromHex } from "../units/hex.ts";
+import { amountOf, type Coin, type Legs } from "../units/legs.ts";
 import type { FiberNode } from "./rpc.ts";
 
 export type Tlc = { payment_hash: string; amount: string; expiry: string; status: unknown };
@@ -16,7 +19,7 @@ export type Channel = {
   pending_tlcs: Tlc[];
 };
 
-export type Asset = "CKB" | "cWBTC";
+export type Asset = Coin;
 
 /** The node's channels; only those with `peer` if given. */
 export async function listChannels(node: FiberNode, peer?: string): Promise<Channel[]> {
@@ -40,6 +43,27 @@ export async function readyChannels(
 ): Promise<{ ckb: Channel | undefined; cwbtc: Channel | undefined }> {
   const ready = (await listChannels(node, peer)).filter((c) => c.state.state_name === "ChannelReady");
   return { ckb: ready.find((c) => holds("CKB", c)), cwbtc: ready.find((c) => holds("cWBTC", c)) };
+}
+
+/**
+ * Why the maker's two channels with a trader can't carry a swap, or undefined if
+ * they can: the trader's side must cover what it pays, the maker's side what it
+ * pays out. Seen from the maker, the trader's side is remote and its own is local.
+ */
+export function cannotCarry(
+  channels: { ckb?: Channel; cwbtc?: Channel },
+  { traderPays, traderGets }: Legs,
+  amounts: { ckbAmount: bigint; cwbtcAmount: bigint },
+): string | undefined {
+  const { ckb, cwbtc } = channels;
+  if (!ckb || !cwbtc) return "the maker has no ready CKB and cWBTC channels with this trader";
+  const channel = (coin: Coin) => (coin === "CKB" ? ckb : cwbtc);
+  if (fromHex(channel(traderPays).remote_balance) < amountOf(traderPays, amounts))
+    return `the trader's ${traderPays} channel can't cover this`;
+  const makerHas = fromHex(channel(traderGets).local_balance);
+  if (makerHas < amountOf(traderGets, amounts))
+    return `the maker holds only ${formatAmount(makerHas)} ${traderGets} on its side of this channel`;
+  return undefined;
 }
 
 /** The node's two ready channels with `peer`: one for CKB and one for cWBTC. Throws if either is missing. */

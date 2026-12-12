@@ -25,7 +25,7 @@ export async function connectToMaker(fiber: Fiber): Promise<void> {
   throw new Error(`the maker (${MAKER.address}) didn't connect within ${CONNECT_TIMEOUT_MS / 1000} s`);
 }
 
-async function isMakerPeer(fiber: Fiber): Promise<boolean> {
+export async function isMakerPeer(fiber: Fiber): Promise<boolean> {
   const { peers } = await fiber.listPeers();
   return peers.some((peer) => sameHex(peer.pubkey, MAKER.pubkey));
 }

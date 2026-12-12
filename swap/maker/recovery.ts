@@ -61,7 +61,7 @@ export function recoveryAction(s: {
     if (pay !== null || pending) return { action: "alert", reason: "the maker paid out before the trader paid in" };
     return { action: "cancel", reason: "the trader hasn't paid; close the invoice so it can't be paid later" };
   }
-  // inv === "Received": the trader's CKB is held by the maker's node.
+  // inv === "Received": the trader's payment is held by the maker's node.
   if (pay === "Success") return { action: "settle", reason: "the maker's payment succeeded, so it knows P" };
   if (pay === "Created" || pay === "Inflight") return { action: "wait", reason: `the maker's payment is ${pay}` };
   if (pending) return { action: "wait", reason: "a cWBTC TLC with this hash is still in a channel" };

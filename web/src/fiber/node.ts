@@ -10,6 +10,7 @@ const NODE_NAME = "oppalix-testnet";
 const CONFIG_URL = "/fiber-testnet.yml";
 
 let started: Promise<Fiber> | undefined;
+let ckbKey: Uint8Array | undefined;
 
 /** This page's node, started on the first call. A Fiber instance can only start once (docs). */
 export function startNode(): Promise<Fiber> {
@@ -27,5 +28,13 @@ async function start(): Promise<Fiber> {
   const keys = loadOrCreateKeys(localStorage, NODE_NAME, randomSecretKey);
   const fiber = new Fiber();
   await fiber.start(config, keys.fiberKeyPair, keys.ckbSecretKey, undefined, "info", NODE_NAME);
+  ckbKey = keys.ckbSecretKey;
   return fiber;
+}
+
+/** The started node's own CKB key, to send what it holds back to the wallet (D30). Never show or log it. */
+export async function nodeCkbKey(): Promise<Uint8Array> {
+  await startNode();
+  if (!ckbKey) throw new Error("the node started without its CKB key");
+  return ckbKey;
 }

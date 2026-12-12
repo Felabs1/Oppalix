@@ -1,0 +1,124 @@
+/* The market column above the chart, sized from the design's Trade board. */
+.market {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.pairRow {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.pairText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pairName {
+  font-size: 34px;
+  letter-spacing: -0.01em;
+}
+
+.pairNote,
+.source {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.priceRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.priceBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.priceLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.price {
+  font-family: var(--font-display);
+  font-size: clamp(40px, 6vw, 60px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.priceUnit {
+  font-size: 0.45em;
+  color: var(--muted);
+  letter-spacing: 0;
+}
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stat dt {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.stat dd {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.ranges {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  min-inline-size: 0;
+  padding: 4px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.ranges button {
+  min-block-size: 40px;
+  min-inline-size: 52px;
+  padding: 0 14px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+}
+
+.ranges button[aria-pressed="true"] {
+  font-weight: 600;
+  color: var(--on-ink);
+  background: var(--ink);
+}
+
+.chartEmpty {
+  display: grid;
+  place-items: center;
+  block-size: clamp(240px, 32vw, 380px);
+  color: var(--muted);
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-box);
+}

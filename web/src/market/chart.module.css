@@ -1,0 +1,106 @@
+/* The price chart: grid values on the left, the line and its shading, the pointer's tip, times underneath. */
+.chart {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.chartBody {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  block-size: clamp(240px, 32vw, 380px);
+}
+
+.axis {
+  position: relative;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.axis span {
+  position: absolute;
+  left: 0;
+  transform: translateY(-50%);
+}
+
+.plot {
+  position: relative;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.lines {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+}
+
+.grid {
+  stroke: var(--line);
+  stroke-dasharray: 4 4;
+  vector-effect: non-scaling-stroke;
+}
+
+.line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.cursor {
+  position: absolute;
+  bottom: 0;
+  border-left: 1px dashed var(--muted);
+  pointer-events: none;
+}
+
+.dot {
+  position: absolute;
+  inline-size: 14px;
+  block-size: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 0 7px var(--halo);
+  pointer-events: none;
+}
+
+.tip {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 14px;
+  white-space: nowrap;
+  color: var(--on-ink);
+  background: var(--ink);
+  border-radius: var(--radius);
+  pointer-events: none;
+  transform: translate(-100%, calc(-100% - 22px));
+}
+
+.tip[data-side="right"] {
+  transform: translate(0, calc(-100% - 22px));
+}
+
+.tipPrice {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.tipTime {
+  font-size: 12px;
+  font-weight: 500;
+  opacity: 0.75;
+}
+
+.times {
+  margin-left: 64px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--muted);
+}

@@ -2,8 +2,9 @@
 // (D16), how the log is read back into quotes and swaps, and what to do next.
 // Plain functions with no network calls; service.ts reads the node and acts.
 
+import { type InvoiceStatus, type PaymentStatus, recoveryAction } from "../maker/recovery.ts";
 import type { Quote } from "../pricing/quote.ts";
-import { type InvoiceStatus, type PaymentStatus, recoveryAction } from "../protocol/recovery.ts";
+import { isSide } from "../units/legs.ts";
 
 export type Outcome = "completed" | "cancelled" | "alert";
 
@@ -26,7 +27,7 @@ export type Swap = {
   /** The trader must pay the maker's invoice before this time, or the swap is cancelled. */
   payByMs: number;
   makerInvoice: string | undefined;
-  /** "paying_out" was logged: the maker may have sent its cWBTC, so it must never send again. */
+  /** "paying_out" was logged: the maker may have paid the trader, so it must never pay again. */
   payingOut: boolean;
   outcome: Outcome | undefined;
   reason: string | undefined;
@@ -55,6 +56,7 @@ export function applyEvent(ledger: Ledger, line: unknown): void {
     const { type: _type, at: _at, ...quote } = event;
     ledger.quotes.set(quote.quoteId, {
       ...quote,
+      side: isSide(quote.side) ? quote.side : "buy", // lines from before selling (D28) were all buys
       ckbAmount: BigInt(quote.ckbAmount),
       cwbtcAmount: BigInt(quote.cwbtcAmount),
     });
@@ -96,7 +98,7 @@ export function applyEvent(ledger: Ledger, line: unknown): void {
 export type NodeView = {
   makerInvoice: InvoiceStatus | null;
   makerPayment: PaymentStatus | null;
-  /** A cWBTC TLC with this hash is still in one of the maker's channels. */
+  /** The maker's payout TLC with this hash is still in one of its channels. */
   outgoingTlcPending: boolean;
 };
 
@@ -126,7 +128,7 @@ export function nextStep(swap: Swap, node: NodeView, nowMs: number): NextStep {
         outcome: "alert",
         reason: "a payout was logged but the node has no payment; never pay twice",
       };
-    if (inWindow) return { action: "pay_out", reason: "the trader's CKB is held" };
+    if (inWindow) return { action: "pay_out", reason: "the trader's payment is held" };
   }
 
   const { action, reason } = recoveryAction({

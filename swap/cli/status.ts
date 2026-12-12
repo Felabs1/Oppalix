@@ -17,7 +17,7 @@ import {
   trader,
 } from "../fiber/fiber.ts";
 import type { FiberNode } from "../fiber/rpc.ts";
-import { heldTlcDirection } from "../protocol/recovery.ts";
+import { heldTlcDirection } from "../maker/recovery.ts";
 import { formatAmount } from "../units/format.ts";
 import { fromHex } from "../units/hex.ts";
 

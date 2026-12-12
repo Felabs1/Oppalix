@@ -33,7 +33,7 @@ In priority order. **P0** is needed for a working hackathon demo, **P1** complet
   Done 2026-12-11: Vite + React + TypeScript (D20); our own `/wss/` endpoint behind a Cloudflare tunnel (D21); hosting on a Google Cloud free-trial VM in Europe, at $1 or less (D22).
 - [x] **P1-2. Check hold invoices in fiber-js v0.10.1:** creating with a payment hash only, and `settleInvoice`.
   Done 2026-12-11: fiber-js's typed API supports neither. The browser trader uses an ordinary invoice created with `P`, and only the maker keeps a hold invoice (D3). One swap verified on Testnet; see PROJECT_STATE.
-- [ ] **P1-3. Trader web app** (Chromium only, buying cWBTC only: D23):
+- [ ] **P1-3. Trader web app** (Chromium only: D23; buying, and selling back since D28):
   - [x] S1: can a trader accept a cWBTC channel without CKB of its own? No, so the browser node's own key pays the 185 CKB reserve (D24). See PROJECT_STATE
   - [x] W1: the `web/` scaffold, isolated in Chrome through Document-Isolation-Policy
   - [x] W2: browser Fiber node with fiber-js, its node key and CKB key stored and reused (D24), connected to our maker over `/ws/`
@@ -45,7 +45,12 @@ In priority order. **P0** is needed for a working hackathon demo, **P1** complet
   - [x] W6: the maker opens a capped, private cWBTC channel (0.001 cWBTC) only after the trader's CKB channel is ready. Ready on Testnet 2026-12-11
   - [x] the maker's pubkey built into the app, so the app checks it is talking to our maker: the peer check (W2) and the quote check. Done 2026-12-11
   - [x] quote and swap screens with clear status. First browser swap completed on Testnet 2026-12-11
-  - reconnecting after a dropped WebSocket (D21)
+  - [x] reconnecting after a dropped WebSocket (D21). Drop test passed on Testnet 2026-12-11
+  - [ ] the page in Felix's Trading App design (D27). Built 2026-12-12; waiting for Felix's check in Chrome
+  - [x] selling cWBTC back for CKB (D28). Felix's sell from Chrome completed on Testnet 2026-12-12
+  - [ ] the header's wallet button and menu (D29). Built 2026-12-12; waiting for Felix's check in Chrome
+  - [x] withdrawing to the wallet: a cooperative close of both channels, then the node's own CKB and cWBTC (D30). Felix's withdrawal from Chrome completed on Testnet 2026-12-12, and "Your balances" shows the cWBTC it returned
+  - [ ] the keys: passphrase encryption, an encrypted backup and a restore (step 3 of the withdrawing and keys plan)
   - one browser node connecting, opening a channel and completing a swap through the Cloudflare tunnel (D21)
 - [ ] **P1-7. Deploy the maker** (added 2026-12-11; comes after P1-3 and before P1-5). Set up as decided in D22:
   - Felix creates the VM in Europe and the tunnel in Cloudflare.

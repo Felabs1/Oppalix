@@ -3,15 +3,21 @@
 // Usage: npm run service
 // Listens on 127.0.0.1:8300 only, like the node's RPC (D8). The maker's node must be running.
 //
-//   POST /quotes             { traderPubkey, maxCkb }      -> a quote, with the maker's pubkey
+//   POST /quotes             { traderPubkey, maxCkb }      -> a buy quote, with the maker's pubkey
+//                            { traderPubkey, side: "sell", cwbtcAmount } -> a sell quote (D28)
 //   POST /swaps              { quoteId, traderInvoice }    -> paymentHash, makerInvoice, payByMs
 //   GET  /swaps/<paymentHash>                              -> where the swap stands
 //   POST /cwbtc-channels     { traderPubkey }               -> temporaryChannelId, cwbtc (W6)
+//   GET  /prices                                           -> ckbPerBtc, btcUsdt, ckbUsdt (the chart's live price)
+//   GET  /prices/history?range=1h|24h|1w|1m|1y              -> points: [{ atMs, ckbPerBtc }]
 //
-// Amounts are whole base units written as decimal strings ("1000000000" = 10 CKB).
+// Amounts are whole base units written as decimal strings ("1000000000" = 10 CKB); prices are decimals.
 // Errors come back as { error } with 400, 404, 409, 410 or 503 (see service.ts).
 
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { isRange, priceHistory } from "../pricing/history.ts";
+import { livePrices } from "../pricing/price.ts";
+import { errorMessage } from "../units/format.ts";
 import { openCwbtcChannel } from "./cwbtc-channel.ts";
 import { requestQuote, ServiceError, startService, startSwap, swapStatus } from "./service.ts";
 
@@ -54,13 +60,35 @@ function field(body: Record<string, unknown>, key: string, pattern: RegExp, expe
   return value;
 }
 
+/** Prices come from Binance; when it can't be read, the price is unavailable, not the service broken. */
+async function fromBinance<T>(read: () => T | Promise<T>): Promise<T> {
+  try {
+    return await read();
+  } catch (err) {
+    throw new ServiceError("unavailable", errorMessage(err));
+  }
+}
+
 async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  const path = new URL(req.url ?? "/", "http://localhost").pathname;
+  const url = new URL(req.url ?? "/", "http://localhost");
+  const path = url.pathname;
+  if (req.method === "GET" && path === "/prices")
+    return send(res, 200, await fromBinance(() => livePrices(Date.now())));
+  if (req.method === "GET" && path === "/prices/history") {
+    const range = url.searchParams.get("range") ?? "";
+    if (!isRange(range)) throw badRequest("range must be 1h, 24h, 1w, 1m or 1y");
+    return send(res, 200, { points: await fromBinance(() => priceHistory(range, Date.now())) });
+  }
   if (req.method === "POST" && path === "/quotes") {
     const body = await readJson(req);
     const traderPubkey = field(body, "traderPubkey", PUBKEY, "a node pubkey (66 hex characters)");
+    if (body.side === "sell") {
+      const units = field(body, "cwbtcAmount", /^\d{1,20}$/, "a whole number of cWBTC units, as a string");
+      return send(res, 200, await requestQuote(traderPubkey, { side: "sell", cwbtcAmount: BigInt(units) }));
+    }
+    if (body.side !== undefined && body.side !== "buy") throw badRequest('side must be "buy" or "sell"');
     const maxCkb = BigInt(field(body, "maxCkb", /^\d{1,20}$/, "a whole number of shannons, as a string"));
-    return send(res, 200, await requestQuote(traderPubkey, maxCkb));
+    return send(res, 200, await requestQuote(traderPubkey, { side: "buy", maxCkb }));
   }
   if (req.method === "POST" && path === "/swaps") {
     const body = await readJson(req);

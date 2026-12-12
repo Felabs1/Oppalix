@@ -17,6 +17,7 @@ const AT = "2026-12-11T00:00:00.000Z";
 const quote: Quote = {
   quoteId: "q1",
   traderPubkey: "02ab",
+  side: "buy",
   ckbAmount: 992_807_767n,
   cwbtcAmount: 32n,
   ckbPerBtc: "30714990.2786779",
@@ -37,6 +38,14 @@ const started: LogEvent = {
   traderInvoice: "fibt1t",
   payByMs: 60_000,
 };
+
+test("a sell quote keeps its side, and quote lines from before selling replay as buys", () => {
+  const sell: Quote = { ...quote, quoteId: "q2", side: "sell" };
+  const { side: _side, ...old } = quoteEvent(quote, AT) as LogEvent & { side: string };
+  const ledger = replay([quoteEvent(sell, AT), old as LogEvent]);
+  assert.equal(ledger.quotes.get("q2")?.side, "sell");
+  assert.deepEqual(ledger.quotes.get("q1"), quote);
+});
 
 test("the log replays into quotes and swaps, with bigint amounts", () => {
   const ledger = replay([

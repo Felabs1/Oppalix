@@ -42,16 +42,17 @@
 | Store | Keeps quotes and swap state in an append-only log file: each action is written before it happens, and the file is replayed on start (D16) |
 | HTTP API | Lets the trader app ask for quotes, start swaps and follow their status (D18) |
 
-It's written in TypeScript (D11). The service and the swap script share the same modules, in seven folders of 3 to 9 files each:
+It's written in TypeScript (D11). The service and the swap script share the same modules, in eight folders of 3 to 10 files each:
 
 | Folder | Job |
 |---|---|
 | `swap/cli/` | Commands a person runs: the swap script, `recover`, `status`, the trader client |
 | `swap/service/` | The maker's long-running swap service: HTTP API, swap loops, the log |
 | `swap/pricing/` | Binance prices and quotes |
-| `swap/protocol/` | The swap's steps for each side, and the rules both follow |
+| `swap/protocol/` | The rules both sides follow, and the trader's steps |
+| `swap/maker/` | The maker's steps: its invoices, paying out, and what to do after a crash |
 | `swap/fiber/` | Talking to a Fiber node |
-| `swap/units/` | cWBTC's script and units, formatting, RPC hex |
+| `swap/units/` | cWBTC's script and units, which coin each leg moves, formatting, RPC hex |
 | `swap/measure/` | Measurement logic for P0-7: round summaries, percentiles and the held-round barrier |
 
 | File | Layer | Job |
@@ -59,39 +60,55 @@ It's written in TypeScript (D11). The service and the swap script share the same
 | `swap/cli/run-swap.ts` | Entry point | Runs one full swap between the local nodes by calling the trader's and the maker's steps in order, and prints them. `STOP_AFTER=4…7` stops it after that step, like a crash |
 | `swap/cli/recover.ts` | Entry point | The maker's routine after a crash: reads its node, then settles, cancels or waits |
 | `swap/cli/status.ts` | Entry point | One line showing where a swap stands on both nodes; read-only |
-| `swap/cli/trade.ts` | Entry point | `npm run trade`: one trader's swap through the API, printed step by step, then a balance check |
+| `swap/cli/trade.ts` | Entry point | `npm run trade`: one trader's swap through the API (a buy, or a sell with `--sell UNITS`), printed step by step, then a balance check |
 | `swap/cli/measure.ts` | Entry point | `npm run measure`: sequential, burst and held rounds of 1 CKB swaps through the API; prints a summary per round and saves every swap's timings to `data/` (D19) |
-| `swap/service/server.ts` | Entry point | `npm run service`: the HTTP API on `127.0.0.1:8300`. Checks each request's shape, maps refusals to HTTP codes |
+| `swap/service/server.ts` | Entry point | `npm run service`: the HTTP API on `127.0.0.1:8300`. Checks each request's shape, maps refusals to HTTP codes. Also serves the page's live price and price history (D27). Quotes buys and sells (D28) |
 | `swap/service/service.ts` | Service | What the API asks for: quotes, starting a swap (steps 3 and 4, one at a time), swap status; resumes unfinished swaps on start |
 | `swap/service/runner.ts` | Service | One loop per swap: reads the maker's node, asks `nextStep`, and pays out, settles, cancels or finishes |
 | `swap/service/journal.ts` | Service | The in-memory ledger of quotes and swaps, rebuilt from the log on start; every change is logged before it's applied |
 | `swap/service/store.ts` | Data access | The append-only log file: flushed appends, and loading that drops a cut-off last line (D16) |
 | `swap/service/lifecycle.ts` | Logic | The log's line types, replaying them into swaps, and `nextStep`: D14's rules plus the service's (D18) |
 | `swap/pricing/price.ts` | Data access | Binance prices on a 10 s timer; refuses to price from a stale or failed fetch (D17) |
-| `swap/pricing/quote.ts` | Logic | Pricing in exact integers: whole cWBTC units, CKB rounded up to the shannon, the spread, quote expiry |
-| `swap/protocol/maker.ts` | Role | The maker's steps 3, 4, 6 (`planPayout`, then `sendPayout`) and 8, each returning what it learned |
-| `swap/protocol/trader.ts` | Role | The trader's steps 2, 5 and 7. The browser app will do them through fiber-js |
+| `swap/pricing/history.ts` | Data access | The chart's history: Binance's kline closes, BTC divided by CKB bar by bar, kept 60 s per range (D27) |
+| `swap/pricing/quote.ts` | Logic | Pricing in exact integers, always rounding against the trader by less than a unit: a buy gets whole cWBTC units for CKB rounded up to the shannon, a sell gets CKB rounded down (D28); the spread, quote expiry |
+| `swap/maker/maker.ts` | Role | The maker's steps 3, 4 and 8: checking the trader's invoice, its own hold invoice, settling. Each returns what it learned |
+| `swap/maker/payout.ts` | Role | The maker's step 6: `planPayout`, then `sendPayout` |
+| `swap/protocol/trader.ts` | Role | The trader's steps 2, 5 and 7. The browser app does them through fiber-js |
 | `swap/protocol/trade-client.ts` | Role | The trader's whole swap through the service's API, reporting each step. Cancels its own invoice if the swap stops before `P` is revealed |
 | `swap/protocol/checks.ts` | Logic | What each side checks before acting: the other side's invoice, the learned secret |
 | `swap/protocol/timing.ts` | Logic | Lock times: our settings (D13), the maker's deadline, the half-time cap |
-| `swap/protocol/recovery.ts` | Logic | What the maker does after a crash (`recoveryAction`) |
+| `swap/maker/recovery.ts` | Logic | What the maker does after a crash (`recoveryAction`) |
 | `swap/fiber/fiber.ts` | Data access | The two nodes; invoice and payment queries ("not found" becomes `null`); settle, cancel and the waits |
-| `swap/fiber/channels.ts` | Data access | Channel queries: the CKB/cWBTC channel pair, finding a swap's TLC, whether an outgoing TLC is still pending |
+| `swap/fiber/channels.ts` | Data access | Channel queries: the CKB/cWBTC channel pair, whether both can carry a swap, finding a swap's TLC, whether an outgoing TLC is still pending |
 | `swap/fiber/rpc.ts` | Transport | JSON-RPC client. Throws on every error, so a failed call never looks like an empty result |
 | `swap/units/asset.ts`, `format.ts`, `hex.ts` | Logic | cWBTC's script and 8-decimal units; amounts, minutes and error messages for people; RPC hex |
+| `swap/units/legs.ts` | Logic | Which coin each leg of a buy or a sell moves, and the token script its invoice carries (D28) |
 | `swap/measure/summary.ts`, `stats.ts` | Logic | A round's summary: completed, swaps per second, median, p95, stage medians, failures, balance check; nearest-rank percentiles (D19) |
 | `swap/measure/barrier.ts` | Logic | Holds a round's swaps until all have arrived or left, or a time limit passes, so they're in flight together (D19) |
 | `*.test.ts` | Tests | Next to the module they test, one per logic module, with real `parse_invoice` output as fixtures |
 
-Imports flow one way: entry points → service → roles → data access → transport, and every layer may use the logic modules. Between folders, the one import that points back is `fiber/` using `protocol/`'s invoice and payment types and `heldTlcDirection`, which are logic. The logic modules never call a node, so they're tested without one.
+Imports flow one way: entry points → service → roles → data access → transport, and every layer may use the logic modules. Between folders, the one import that points back is `fiber/` using `protocol/`'s invoice type and `maker/`'s invoice and payment states and `heldTlcDirection`, which are logic. The logic modules never call a node, so they're tested without one.
 
 ### 3. Trader app
 - A web app that connects a CKB wallet through CCC (for example JoyID).
 - It runs a Fiber node inside the browser with `@nervosnetwork/fiber-js`.
 - It opens its CKB channel with **external funding**, so the wallet keeps its key. The maker opens the cWBTC channel to it, and the browser node pays that channel's 185 CKB reserve from its own stored CKB key, which the wallet tops up first (D24).
-- For the hackathon it runs in Chromium browsers only and only buys cWBTC with CKB (D23). The code lives in `web/`, a separate npm project.
+- For the hackathon it runs in Chromium browsers only (D23). It buys cWBTC with CKB and sells it back (D28). The code lives in `web/`, a separate npm project.
 - **Proposed: email sign-in** for users who don't have a crypto wallet, to make onboarding easier. Neither the Fiber docs nor the Nervos docs cover email sign-in. The closest documented option is the community SDK fiber-pay, whose browser credentials are backed by passkeys or passwords. See open question 4 and decision O7.
 - **The browser node (P1-3 W2):** fiber-js 0.10.1 with the config in `web/public/fiber-testnet.yml` (no announced address, no bootnodes, nothing accepted automatically). Its node key and CKB key are stored in local storage, and its state in IndexedDB under `oppalix-testnet`. Only one tab runs it at a time. It dials the maker's built-in pubkey and address directly.
+- **The page (D27):** Felix's Trading App design, in `web/src/`:
+
+  | Folder | Job |
+  |---|---|
+  | `page/` | Header (the maker's pill, the wallet button and menu (D29), the theme button), footer with the browser node, the light/dark choice, the two-column frame |
+  | `market/` | Pair, live price, 24h stats, range buttons and the SVG chart, from the service's `/prices` routes |
+  | `trade/` | The trade card with Buy and Sell tabs (D28): live quote, swap steps (`trade.ts`), the service client |
+  | `setup/` | The four setup steps, shown in the trade card's place until done |
+  | `holdings/` | "Your channels" table and "Your balances" card, including the wallet's cWBTC and the CKB its cells hold (`wallet-cwbtc.ts`), and the CKB in its other cells (`wallet-capacity.ts`, D31) |
+  | `withdraw/` | Withdrawing (D30): closing both channels cooperatively and following each close, then sending the node's own CKB and cWBTC to the wallet |
+  | `channels/`, `wallet/`, `fiber/` | Channel, wallet and node logic, shared by the above (`use-channels.ts` reads both channels once for the page) |
+  | `ui/` | Coin badges, icons, cards and chips |
+
 - For early testing, the trader is a second native `fnn` node in `nodes/trader/`. It uses P2P `127.0.0.1:8238` and RPC `127.0.0.1:8237`, and is driven by scripts.
 
 ### 4. CKB Testnet
@@ -124,6 +141,8 @@ This order follows the docs' Cross-Chain Hub, which does the same job as our mak
 | 6 | Maker | Works out its deadline (the earlier of its invoice expiry and the incoming lock minus 3 h), pays the trader's invoice with `tlc_expiry_limit` = half the time left, then checks the real outgoing lock (unless the trader has already settled). The trader's invoice → `Received` | `list_channels`, `send_payment` |
 | 7 | Trader | Settles with `P` and receives the cWBTC. The maker's payment → `Success`, carrying `P`. With the browser's ordinary invoice, its node does this by itself as soon as the cWBTC arrives | `settle_invoice`, `get_payment` |
 | 8 | Maker | Checks `sha256(P) == H`, then settles and receives the CKB | `settle_invoice` |
+
+**A sell (D28)** is the same 8 steps with the coins swapped: the trader's invoice in step 2 is for CKB, the maker's hold invoice in step 4 is for cWBTC (it carries cWBTC's type script), the trader pays cWBTC in step 5, and the maker pays CKB in step 6.
 
 On Testnet a swap takes about **1.1 seconds** from step 1 to step 8 (both nodes on one Mac, direct channels). Through the service, 125 swaps started at once completed at **32 swaps per second**, median 2.3 s. At most about **90 payments can be in flight per channel** (P0-7; see PROJECT_STATE).
 

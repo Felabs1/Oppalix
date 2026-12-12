@@ -6,7 +6,8 @@
 import { hasOutgoingTlc } from "../fiber/channels.ts";
 import { cancelInvoice, getInvoiceStatus, getPayment, maker, sleep } from "../fiber/fiber.ts";
 import { RpcError } from "../fiber/rpc.ts";
-import { planPayout, sendPayout, settleWithLearnedSecret } from "../protocol/maker.ts";
+import { settleWithLearnedSecret } from "../maker/maker.ts";
+import { planPayout, sendPayout } from "../maker/payout.ts";
 import { errorMessage } from "../units/format.ts";
 import { ledger, record } from "./journal.ts";
 import { nextStep, type Outcome, type Swap } from "./lifecycle.ts";
@@ -68,7 +69,12 @@ async function advance(swap: Swap): Promise<void> {
 async function payOut(swap: Swap): Promise<void> {
   const quote = ledger.quotes.get(swap.quoteId);
   if (quote === undefined) throw new Error("the swap's quote is missing from the log");
-  const target = { paymentHash: swap.paymentHash, traderInvoice: swap.traderInvoice, traderPubkey: quote.traderPubkey };
+  const target = {
+    paymentHash: swap.paymentHash,
+    traderInvoice: swap.traderInvoice,
+    traderPubkey: quote.traderPubkey,
+    side: quote.side,
+  };
   const plan = await planPayout(target);
   if (plan.problems.length > 0)
     return cancel(swap.paymentHash, `not enough time to pay out: ${plan.problems.join("; ")}`);

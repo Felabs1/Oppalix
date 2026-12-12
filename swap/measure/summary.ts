@@ -30,8 +30,8 @@ export type RoundEnd = {
 const STAGES: [string, Step | undefined, Step][] = [
   ["quote and start (steps 1-4)", undefined, "started"],
   ["trader pays (5)", "started", "paid"],
-  ["maker pays out (6)", "paid", "cwbtc_held"],
-  ["trader settles (7)", "cwbtc_held", "settled"],
+  ["maker pays out (6)", "paid", "payout_held"],
+  ["trader settles (7)", "payout_held", "settled"],
   ["maker settles (8)", "settled", "completed"],
 ];
 

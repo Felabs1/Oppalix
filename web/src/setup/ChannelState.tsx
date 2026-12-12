@@ -3,8 +3,8 @@
 import { ccc } from "@ckb-ccc/connector-react";
 import type { Channel } from "@nervosnetwork/fiber-js";
 import { useEffect, useState } from "react";
+import { fundingTxStatus } from "../channels/funding-status.ts";
 import { CancelOpening } from "./CancelOpening.tsx";
-import { fundingTxStatus } from "./funding-status.ts";
 
 const CHECK_MS = 10_000;
 const ckbOf = (shannons: string) => ccc.fixedPointToString(BigInt(shannons));
@@ -43,27 +43,22 @@ export function ChannelState({ channel }: { channel: Channel }) {
   }, [ready, fundingTx]);
 
   return (
-    <dl>
-      <dt>Your CKB channel</dt>
+    <>
       {ready ? (
-        <dd>ready: you can spend {ckbOf(channel.local_balance)} CKB</dd>
+        <p>Ready: you can spend {ckbOf(channel.local_balance)} CKB.</p>
       ) : (
-        <dd>
-          not ready yet ({channel.state.state_name}). It's ready once its funding transaction is confirmed on CKB,
-          usually within about two minutes.
-        </dd>
+        <p>
+          Opening ({channel.state.state_name}). It's ready once its funding transaction is confirmed on CKB, usually
+          within about two minutes.
+        </p>
       )}
       {!ready && fundingTx && (
-        <dd>
+        <p>
           <code>{fundingTx}</code>
-        </dd>
+        </p>
       )}
-      {!ready && onChain && <dd role={onChain.rejected ? "alert" : undefined}>{onChain.text}</dd>}
-      {!ready && onChain?.rejected && (
-        <dd>
-          <CancelOpening />
-        </dd>
-      )}
-    </dl>
+      {!ready && onChain && <p role={onChain.rejected ? "alert" : undefined}>{onChain.text}</p>}
+      {!ready && onChain?.rejected && <CancelOpening />}
+    </>
   );
 }

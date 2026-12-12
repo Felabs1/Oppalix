@@ -12,10 +12,10 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { readyChannelPair } from "../fiber/channels.ts";
 import { maker, nodePubkey, trader, waitFor } from "../fiber/fiber.ts";
+import { heldTlcDirection } from "../maker/recovery.ts";
 import { type Barrier, barrier } from "../measure/barrier.ts";
 import { countOf, type SwapRecord, summarizeRound, summaryLines } from "../measure/summary.ts";
 import { MIN_SWAP_CKB } from "../pricing/quote.ts";
-import { heldTlcDirection } from "../protocol/recovery.ts";
 import { getSwapStatus, runTrade, TradeStopped } from "../protocol/trade-client.ts";
 import { errorMessage, formatAmount } from "../units/format.ts";
 import { fromHex } from "../units/hex.ts";
@@ -44,12 +44,12 @@ async function measureSwap(hold?: Barrier): Promise<SwapRecord> {
   const record: SwapRecord = { at: {} };
   let arrived = false;
   try {
-    await runTrade(MIN_SWAP_CKB, traderPubkey, async (step, trade) => {
+    await runTrade({ side: "buy", maxCkb: MIN_SWAP_CKB }, traderPubkey, async (step, trade) => {
       record.at[step] = Math.round(performance.now() - start);
       record.paymentHash = trade.paymentHash;
       record.ckbAmount = trade.ckbAmount;
       record.cwbtcAmount = trade.cwbtcAmount;
-      if (step === "cwbtc_held" && hold) {
+      if (step === "payout_held" && hold) {
         arrived = true;
         await hold.arrive();
       }

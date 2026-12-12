@@ -142,6 +142,7 @@ npm run recover -- <H>            # the maker settles, cancels or waits (add --w
 ```bash
 npm run service      # the maker's swap service on http://127.0.0.1:8300; keep it running
 npm run trade -- 10  # in another terminal: the trader spends up to 10 CKB through the service
+npm run trade -- --sell 30  # or sells 30 cWBTC units back for CKB (D28)
 ```
 
 The service prices swaps from Binance (an internet connection is needed), logs every swap to `data/swaps.log` (git-ignored), and on start resumes any swap that hadn't finished. `trade` prints each step, then checks that the channel balances moved exactly as quoted. To test failures:

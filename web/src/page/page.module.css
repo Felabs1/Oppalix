@@ -1,0 +1,70 @@
+/* The page frame: the two columns, the footer, and the phone's Buy button. Two columns from 1024px. */
+.page {
+  min-block-size: 100vh;
+  padding: 28px 40px 48px;
+}
+
+.frame {
+  max-inline-size: 1360px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 400px);
+  gap: 40px;
+  align-items: start;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-inline-size: 0;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-inline-size: 0;
+}
+
+.footer {
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* The phone's sticky "Buy or sell" button, which jumps to the trade card. */
+.jump {
+  display: none;
+}
+
+@media (width < 1024px) {
+  .page {
+    padding: 20px 20px 96px;
+  }
+
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .jump {
+    position: fixed;
+    inset: auto 20px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    block-size: 56px;
+    font-weight: 600;
+    color: var(--on-ink);
+    background: var(--ink);
+    border-radius: var(--pill);
+    text-decoration: none;
+  }
+}

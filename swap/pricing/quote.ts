@@ -1,9 +1,11 @@
-// How a swap is priced (D17): the trader pays CKB and receives cWBTC, priced as
-// BTC from Binance's USDT prices, less the maker's spread. Plain functions with
-// no network calls: price.ts fetches the prices, service.ts keeps the quotes.
+// How a swap is priced (D17, D28): cWBTC is priced as BTC from Binance's USDT
+// prices, and the maker's spread always goes against the trader: a buy gets less
+// cWBTC, a sell gets less CKB. Plain functions with no network calls: price.ts
+// fetches the prices, service.ts keeps the quotes.
 
 import { UNIT } from "../units/asset.ts";
 import { formatAmount } from "../units/format.ts";
+import type { Side } from "../units/legs.ts";
 
 /** USDT prices in 8-decimal units, like the assets (UNIT = 1 USDT). */
 export type Prices = { btcUsdt: bigint; ckbUsdt: bigint };
@@ -17,9 +19,11 @@ export const MAX_SWAP_CKB = 100n * UNIT;
 export type Quote = {
   quoteId: string;
   traderPubkey: string;
-  /** What the trader pays, in shannons: at most what it asked to spend. */
+  /** buy: the trader pays the CKB and receives the cWBTC. sell: the other way round. */
+  side: Side;
+  /** In shannons. A buy pays at most what the trader asked to spend. */
   ckbAmount: bigint;
-  /** What the trader receives, in cWBTC base units. */
+  /** In cWBTC base units. A sell pays exactly what the trader asked to sell. */
   cwbtcAmount: bigint;
   /** CKB per BTC before the spread, for people; the two amounts are what count. */
   ckbPerBtc: string;
@@ -34,7 +38,7 @@ export type Quote = {
  * those units cost, rounded up to the next shannon. That way the rounding
  * costs the trader less than one shannon, not up to one cWBTC unit.
  */
-export function priceSwap(
+export function priceBuy(
   prices: Prices,
   maxCkb: bigint,
 ): { ckbAmount: bigint; cwbtcAmount: bigint; problems: string[] } {
@@ -48,6 +52,33 @@ export function priceSwap(
   const ckbAmount = (cwbtcAmount * btcSide + ckbSide - 1n) / ckbSide; // rounded up to whole shannons
   if (cwbtcAmount === 0n) problems.push("the amount is too small to buy any cWBTC");
   return { ckbAmount, cwbtcAmount, problems };
+}
+
+/**
+ * Prices a sale of exactly `cwbtcAmount` cWBTC units. The trader receives the
+ * CKB they're worth less the spread, rounded down to the shannon, so the
+ * rounding costs the trader less than one shannon. The CKB must be 1 to 100 CKB,
+ * the same limits as a buy.
+ */
+export function priceSell(
+  prices: Prices,
+  cwbtcAmount: bigint,
+): { ckbAmount: bigint; cwbtcAmount: bigint; problems: string[] } {
+  const ckbAmount = (cwbtcAmount * prices.btcUsdt * (10_000n - SPREAD_BPS)) / (prices.ckbUsdt * 10_000n);
+  const problems: string[] = [];
+  if (cwbtcAmount < 1n) problems.push("sell at least one cWBTC unit (0.00000001 cWBTC)");
+  else if (ckbAmount < MIN_SWAP_CKB || ckbAmount > MAX_SWAP_CKB)
+    problems.push(
+      `the cWBTC must be worth between ${formatAmount(MIN_SWAP_CKB)} and ${formatAmount(MAX_SWAP_CKB)} CKB`,
+    );
+  return { ckbAmount, cwbtcAmount, problems };
+}
+
+/** What a trader asks to have priced: up to `maxCkb` shannons to spend on a buy, or cWBTC units to sell. */
+export type QuoteAsk = { side: "buy"; maxCkb: bigint } | { side: "sell"; cwbtcAmount: bigint };
+
+export function priceAsk(prices: Prices, ask: QuoteAsk): ReturnType<typeof priceBuy> {
+  return ask.side === "buy" ? priceBuy(prices, ask.maxCkb) : priceSell(prices, ask.cwbtcAmount);
 }
 
 /** CKB per BTC before the spread, e.g. "30969412.79373368". */

@@ -14,17 +14,12 @@
 import { type Channel, findTlc, readyChannelPair } from "../fiber/channels.ts";
 import { cancelInvoice, maker, nodePubkey, trader, waitForPaymentSuccess, waitForReceived } from "../fiber/fiber.ts";
 import type { FiberNode } from "../fiber/rpc.ts";
+import { checkTraderInvoice, createMakerInvoice, settleWithLearnedSecret } from "../maker/maker.ts";
+import { planPayout, sendPayout } from "../maker/payout.ts";
 import { assertNoProblems } from "../protocol/checks.ts";
-import {
-  checkCwbtcInvoice,
-  createCkbInvoice,
-  planPayout,
-  sendPayout,
-  settleWithLearnedSecret,
-} from "../protocol/maker.ts";
 import { newSecret } from "../protocol/secret.ts";
 import { MAKER_MAX_TRADER_FINAL_MS, MINUTE } from "../protocol/timing.ts";
-import { checkAndPayCkbInvoice, createCwbtcInvoice, settleCwbtcInvoice } from "../protocol/trader.ts";
+import { checkAndPayMakerInvoice, createTraderInvoice, settleTraderInvoice } from "../protocol/trader.ts";
 import { UNIT } from "../units/asset.ts";
 import { errorMessage, formatAmount } from "../units/format.ts";
 import { fromHex } from "../units/hex.ts";
@@ -93,30 +88,30 @@ try {
   note(`H = ${paymentHash}`);
 
   step(2, "trader", `creates a hold invoice for ${formatAmount(CWBTC_AMOUNT)} cWBTC with H`);
-  const traderInvoice = await createCwbtcInvoice(paymentHash, CWBTC_AMOUNT);
+  const traderInvoice = await createTraderInvoice(paymentHash, "buy", CWBTC_AMOUNT);
   created.push({ node: trader, name: "trader" });
   note(`${traderInvoice.invoice_address.slice(0, 40)}…`);
 
   step(3, "maker", "checks the trader's invoice");
   const agreed = { paymentHash, traderPubkey, makerPubkey };
-  await checkCwbtcInvoice(traderInvoice.invoice_address, { ...agreed, amount: CWBTC_AMOUNT });
+  await checkTraderInvoice(traderInvoice.invoice_address, { ...agreed, side: "buy", amount: CWBTC_AMOUNT });
   note(`OK: amount, cWBTC, H, sha256, payee, final expiry at most ${MAKER_MAX_TRADER_FINAL_MS / MINUTE} min`);
 
   step(4, "maker", `creates a hold invoice for ${formatAmount(CKB_AMOUNT)} CKB with the same H`);
-  const makerInvoice = await createCkbInvoice(paymentHash, CKB_AMOUNT);
+  const makerInvoice = await createMakerInvoice(paymentHash, "buy", CKB_AMOUNT);
   created.push({ node: maker, name: "maker" });
   note(`${makerInvoice.invoice_address.slice(0, 40)}…`);
   stopHere(4);
 
   step(5, "trader", "checks the maker's invoice and pays it");
-  await checkAndPayCkbInvoice(makerInvoice.invoice_address, { ...agreed, amount: CKB_AMOUNT });
+  await checkAndPayMakerInvoice(makerInvoice.invoice_address, { ...agreed, side: "buy", amount: CKB_AMOUNT });
   await waitForReceived(maker, trader, paymentHash);
   const traderLock = await findTlc(trader, makerPubkey, "CKB", paymentHash);
   note(`maker's invoice: Received | CKB locked for ${traderLock ? minutesFromNow(fromHex(traderLock.expiry)) : "?"}`);
   stopHere(5);
 
   step(6, "maker", "works out its deadline, pays the trader's invoice with a capped lock, then checks the real lock");
-  const payoutSwap = { paymentHash, traderInvoice: traderInvoice.invoice_address, traderPubkey };
+  const payoutSwap = { paymentHash, traderInvoice: traderInvoice.invoice_address, traderPubkey, side: "buy" as const };
   const plan = await planPayout(payoutSwap);
   assertNoProblems("maker's time check", plan.problems);
   const sent = await sendPayout(payoutSwap, plan);
@@ -139,7 +134,7 @@ try {
 
   secretRevealed = true;
 
-  await settleCwbtcInvoice(paymentHash, preimage);
+  await settleTraderInvoice(paymentHash, preimage);
 
   const makerPayment = await waitForPaymentSuccess(maker, paymentHash);
 

@@ -26,11 +26,8 @@ export function parseChannelCkb(text: string): bigint {
   return ckb;
 }
 
-/** The CKB channel (one without a token) with the maker, if there is one. */
-export async function findCkbChannel(fiber: Fiber): Promise<Channel | undefined> {
-  const { channels } = await fiber.listChannels({ pubkey: MAKER.pubkey });
-  return channels.find((channel) => !channel.funding_udt_type_script);
-}
+/** Whether a channel carries plain CKB (no token). */
+export const isCkbChannel = (channel: Channel): boolean => !channel.funding_udt_type_script;
 
 /** Negotiates a CKB channel with the maker, funded by the wallet's lock. Returns the transaction to sign. */
 export async function prepareCkbChannel(

@@ -2,8 +2,8 @@
 // and payments, and the shapes of the answers. Methods and fields follow
 // https://www.fiber.world/docs/api-reference ; channels are in channels.ts.
 
+import type { InvoiceStatus, PaymentStatus } from "../maker/recovery.ts";
 import type { Invoice } from "../protocol/checks.ts";
-import type { InvoiceStatus, PaymentStatus } from "../protocol/recovery.ts";
 import { FiberNode, RpcError } from "./rpc.ts";
 
 export const maker = new FiberNode("maker", process.env.MAKER_RPC ?? "http://127.0.0.1:8227");

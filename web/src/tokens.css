@@ -1,0 +1,55 @@
+/* Oppalix's colors, type and spacing, from Felix's Trading App design: black and white, green for a rise
+   and red for a fall, in light and dark. light-dark() picks each color from the page's color-scheme: the
+   system setting, unless the theme button set data-theme on <html> (header/theme.ts).
+   Fonts: Inter for text, Space Grotesk for prices and headings. SIL Open Font License, from Google Fonts
+   (public/fonts, with their licences). */
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter-latin.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("/fonts/space-grotesk-latin.woff2") format("woff2");
+  font-weight: 500 700;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+
+  --page: light-dark(#f5f5f3, #0b0b0c);
+  --card: light-dark(#ffffff, #17181a);
+  --ink: light-dark(#111113, #f5f5f4);
+  --on-ink: light-dark(#ffffff, #0b0b0c);
+  --muted: light-dark(#5f6166, #9a9ca1);
+  --line: light-dark(#e2e2de, #2a2b2e);
+  --chip: light-dark(#ebebe8, #222325);
+  --badge-soft: light-dark(#e4e4e0, #2e2f33);
+  --halo: light-dark(rgb(17 17 19 / 10%), rgb(255 255 255 / 14%));
+  --up: light-dark(#0a7a41, #3dd68c);
+  --up-bg: light-dark(#e2f4e9, rgb(61 214 140 / 14%));
+  --down: light-dark(#b42318, #f97066);
+  --down-bg: light-dark(#fdecea, rgb(249 112 102 / 14%));
+  --focus: light-dark(#1d5fd1, #8ab4f8);
+
+  --font: "Inter", system-ui, sans-serif;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-code: ui-monospace, "SF Mono", Menlo, monospace;
+
+  --radius-sm: 10px;
+  --radius: 12px;
+  --radius-box: 20px;
+  --radius-card: 28px;
+  --pill: 999px;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}

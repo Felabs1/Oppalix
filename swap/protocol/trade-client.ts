@@ -4,17 +4,20 @@
 // The browser app will do the same through fiber-js (P1-3).
 
 import { cancelInvoice, trader, waitFor, waitForPaymentSuccess, waitForReceived } from "../fiber/fiber.ts";
+import type { QuoteAsk } from "../pricing/quote.ts";
 import { errorMessage } from "../units/format.ts";
+import { amountOf, legs, type Side } from "../units/legs.ts";
 import { newSecret } from "./secret.ts";
-import { checkAndPayCkbInvoice, createCwbtcInvoice, settleCwbtcInvoice } from "./trader.ts";
+import { checkAndPayMakerInvoice, createTraderInvoice, settleTraderInvoice } from "./trader.ts";
 
 const SERVICE = process.env.SWAP_SERVICE ?? "http://127.0.0.1:8300";
 
-/** The steps a trade reports, in order. "completed" means the maker settled too. */
-export type Step = "quoted" | "started" | "paid" | "cwbtc_held" | "settled" | "completed";
+/** The steps a trade reports, in order. "payout_held": the maker's payment is held for us. "completed": the maker settled too. */
+export type Step = "quoted" | "started" | "paid" | "payout_held" | "settled" | "completed";
 
 /** What the trade knows so far. `payByMs` is set from "started" on. */
 export type Trade = {
+  side: Side;
   paymentHash: string;
   ckbAmount: bigint;
   cwbtcAmount: bigint;
@@ -66,18 +69,20 @@ export function waitForStage(paymentHash: string, stage: string, timeoutMs: numb
 }
 
 /**
- * One swap, spending up to `maxCkb` shannons on cWBTC. `onStep` is awaited after
- * each step, so the caller can log, time or pause there. If it throws, the trade
- * stops as if that step had failed.
+ * One swap: a buy spending up to `maxCkb` shannons on cWBTC, or a sell of
+ * `cwbtcAmount` units for CKB. `onStep` is awaited after each step, so the caller
+ * can log, time or pause there. If it throws, the trade stops as if that step had failed.
  */
 export async function runTrade(
-  maxCkb: bigint,
+  ask: QuoteAsk,
   traderPubkey: string,
   onStep: (step: Step, trade: Trade) => void | Promise<void>,
 ): Promise<Trade> {
   const { preimage, paymentHash } = newSecret();
-  const quote = await api<QuoteReply>("POST", "/quotes", { traderPubkey, maxCkb: String(maxCkb) });
+  const amount = ask.side === "buy" ? { maxCkb: String(ask.maxCkb) } : { cwbtcAmount: String(ask.cwbtcAmount) };
+  const quote = await api<QuoteReply>("POST", "/quotes", { traderPubkey, side: ask.side, ...amount });
   const trade: Trade = {
+    side: ask.side,
     paymentHash,
     ckbAmount: BigInt(quote.ckbAmount),
     cwbtcAmount: BigInt(quote.cwbtcAmount),
@@ -87,7 +92,8 @@ export async function runTrade(
   };
   await onStep("quoted", trade);
 
-  const ownInvoice = await createCwbtcInvoice(paymentHash, trade.cwbtcAmount);
+  const { traderPays, traderGets } = legs(ask.side);
+  const ownInvoice = await createTraderInvoice(paymentHash, ask.side, amountOf(traderGets, trade));
   let secretRevealed = false;
   try {
     const swap = await api<StartReply>("POST", "/swaps", {
@@ -97,24 +103,23 @@ export async function runTrade(
     if (swap.paymentHash !== paymentHash) throw new Error("the service started a swap with a different payment hash");
     trade.payByMs = swap.payByMs;
     await onStep("started", trade);
-    await checkAndPayCkbInvoice(swap.makerInvoice, {
-      amount: trade.ckbAmount,
+    await checkAndPayMakerInvoice(swap.makerInvoice, {
+      side: ask.side,
+      amount: amountOf(traderPays, trade),
       paymentHash,
       makerPubkey: trade.makerPubkey,
     });
     await onStep("paid", trade);
     await waitForReceived(trader, trader, paymentHash); // our invoice Received, or our own payment failed
-    await onStep("cwbtc_held", trade);
+    await onStep("payout_held", trade);
     secretRevealed = true;
-    await settleCwbtcInvoice(paymentHash, preimage);
+    await settleTraderInvoice(paymentHash, preimage);
     await onStep("settled", trade);
     await waitForPaymentSuccess(trader, paymentHash); // the maker settled its invoice with the P it learned
     await onStep("completed", trade);
     return trade;
   } catch (err) {
-    const cleanup = secretRevealed
-      ? "kept our cWBTC invoice: P was already revealed"
-      : await cancelOwnInvoice(paymentHash);
+    const cleanup = secretRevealed ? "kept our invoice: P was already revealed" : await cancelOwnInvoice(paymentHash);
     throw new TradeStopped(errorMessage(err), cleanup);
   }
 }
@@ -123,8 +128,8 @@ export async function runTrade(
 async function cancelOwnInvoice(paymentHash: string): Promise<string> {
   try {
     await cancelInvoice(trader, paymentHash);
-    return "cancelled our cWBTC invoice";
+    return "cancelled our invoice";
   } catch (err) {
-    return `couldn't cancel our cWBTC invoice: ${errorMessage(err)}`;
+    return `couldn't cancel our invoice: ${errorMessage(err)}`;
   }
 }

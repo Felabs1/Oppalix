@@ -5,8 +5,8 @@
 // ("Symbol price ticker", "LIMITS"); data-api.binance.vision serves market data only.
 
 import { UNIT } from "../units/asset.ts";
-import { errorMessage } from "../units/format.ts";
-import type { Prices } from "./quote.ts";
+import { errorMessage, formatAmount } from "../units/format.ts";
+import { ckbPerBtc, type Prices } from "./quote.ts";
 
 const PRICES_URL = `https://data-api.binance.vision/api/v3/ticker/price?symbols=${encodeURIComponent('["BTCUSDT","CKBUSDT"]')}`;
 export const PRICE_REFRESH_MS = 10_000;
@@ -18,7 +18,7 @@ let latest: { prices: Prices; fetchedAtMs: number } | undefined;
 let lastError = "no price fetched yet";
 
 /** "0.00153200" -> 153200n. Binance gives prices with 8 decimals; anything else is unexpected. */
-function toUnits(symbol: string, text: unknown): bigint {
+export function toUnits(symbol: string, text: unknown): bigint {
   const match = typeof text === "string" ? /^(\d+)(?:\.(\d{1,8}))?$/.exec(text) : null;
   if (!match) throw new Error(`Binance's ${symbol} price isn't a decimal with at most 8 places: ${String(text)}`);
   const units = BigInt(match[1] ?? "0") * UNIT + BigInt((match[2] ?? "").padEnd(8, "0"));
@@ -69,4 +69,10 @@ export function currentPrices(nowMs: number): Prices {
   if (latest === undefined || nowMs - latest.fetchedAtMs > MAX_PRICE_AGE_MS)
     throw new Error(`no fresh price${lastError ? `: ${lastError}` : ""}`);
   return latest.prices;
+}
+
+/** The latest prices for people: CKB per BTC before the spread, and each coin in USDT. */
+export function livePrices(nowMs: number): { ckbPerBtc: string; btcUsdt: string; ckbUsdt: string } {
+  const prices = currentPrices(nowMs);
+  return { ckbPerBtc: ckbPerBtc(prices), btcUsdt: formatAmount(prices.btcUsdt), ckbUsdt: formatAmount(prices.ckbUsdt) };
 }

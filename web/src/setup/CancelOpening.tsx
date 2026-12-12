@@ -34,7 +34,7 @@ export function CancelOpening() {
   if (step.name === "review") {
     const { cancel } = step;
     return (
-      <div>
+      <>
         <p>
           This moves all your plain CKB ({cancel.inputs} cells) back to your own address: you keep {ckbOf(cancel.ckb)}{" "}
           CKB and pay a {ckbOf(cancel.fee)} CKB network fee. Once CKB confirms it, your Fiber node closes the stuck
@@ -51,7 +51,7 @@ export function CancelOpening() {
         >
           Sign with JoyID
         </button>
-      </div>
+      </>
     );
   }
   if (step.name === "sent") {
@@ -63,12 +63,12 @@ export function CancelOpening() {
     );
   }
   return (
-    <div>
+    <>
       {step.name === "failed" && <p role="alert">Couldn't cancel the opening. {step.message}</p>}
       <p>This opening can't complete. Cancelling it moves your CKB back to your own address.</p>
       <button type="button" onClick={build}>
         Cancel this opening
       </button>
-    </div>
+    </>
   );
 }

@@ -1,0 +1,38 @@
+/* The withdraw card and the node-CKB card, in the balances card's style (holdings.module.css). */
+.label {
+  font-family: var(--font);
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.what {
+  flex: 1;
+  font-weight: 500;
+}
+
+.note {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}

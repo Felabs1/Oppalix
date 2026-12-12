@@ -90,7 +90,7 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
   - Fiber v0.10.1 source: `graph.rs` (`rand_tlc_expiry_delta`); `network.rs` (`timeout_hold_tlc`); `channel.rs` (`maintain_expiring_received_tlcs`); `config.rs` (`MIN_TLC_EXPIRY_DELTA`)
 
 ### D14. After a crash, the maker settles, cancels or waits, decided from its own node's state
-- **Why:** A swap can stop at any step. The maker's node records everything needed: its invoice status, its outgoing payment's status, and the secret `P` if that payment succeeded. `recoveryAction` (`swap/protocol/recovery.ts`) maps that state to one action, as the docs' Cross-Chain Hub does with its order states.
+- **Why:** A swap can stop at any step. The maker's node records everything needed: its invoice status, its outgoing payment's status, and the secret `P` if that payment succeeded. `recoveryAction` (`swap/maker/recovery.ts`, moved from `swap/protocol/` on 2026-12-12) maps that state to one action, as the docs' Cross-Chain Hub does with its order states.
 - **Rules:**
   - Settle only after checking `sha256(P) == H`.
   - Cancel only if the maker never paid out, or its payment is `Failed` and no outbound TLC with `H` is left. The docs define `Failed` as "no unresolved issued TLC".
@@ -298,7 +298,7 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
 ### D23. Trader web app scope for the hackathon (P1-3)
 - **What:**
   - **Chromium browsers only** (Chrome, Edge). The app loads through a Document-Isolation-Policy entry page; other browsers see a notice asking them to use Chrome or Edge.
-  - **Buying cWBTC with CKB only.** Selling cWBTC back comes later.
+  - **Buying cWBTC with CKB only.** Selling cWBTC back comes later. *(Changed 2026-12-12: selling is built, D28.)*
   - **`web/` is a separate npm project** with its own `package.json`. The swap service keeps zero runtime dependencies, and the web app imports only pure modules from `swap/` (checks, timing, units).
 - **Why:**
   - Firefox and Safari need COOP/COEP isolation, which breaks wallet popups. The docs send those browsers to a redirect signing flow (the `fiber-wallet` example's is about 650 lines), which we can't build and test before 2026-12-17.
@@ -356,6 +356,129 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
   - One transaction with eleven outputs needs one signature; the docs' `ckb-cli wallet transfer` makes one cell per transaction, so ten cells would take ten signatures, each after the previous one confirms.
 - **Sources:** fiber.world config reference (`autoacceptchannelckbfundingamount`); docs.nervos.org capacity page (61 CKB minimum) and run-devnet-node (`wallet transfer`); ckb-cli 2.0.0 `tx --help` (the `tx` subcommands aren't in either doc set); Fiber v0.10.1 `held_cells.rs` (source).
 - **Risks:** fundings return change as new cells, so the cells shrink and change over time; if the maker moves to a new key (P1-7), the split must be repeated. Whether Fiber tries the small cells before the large one wasn't checked; it doesn't affect whether one stuck opening can block the rest.
+
+### D27. The trader page follows Felix's Trading App design (P1-3)
+- **What:**
+  - **Layout:** Felix's "Trading App" boards (Trade and Mobile, light and dark, received 2026-12-12). The market goes on the left: pair, price, 24h change, stats, range buttons, chart, then "Your channels". The Buy card goes on the right, with "Your balances" under it. Below 1024 px the columns stack, and a fixed Buy button jumps to the card.
+  - **Look:** Inter for text and Space Grotesk for prices and headings (Latin subsets from Google Fonts, SIL OFL, 48,260 and 22,320 bytes, in `web/public/fonts`). Black and white, with green for a rise and red for a fall. Light and dark come from CSS `light-dark()`: the page follows the system setting until the theme button sets `data-theme` on `<html>`, kept in local storage.
+  - **Every number is real:**
+    - **Chart and 24h stats:** Binance's 15-minute closes.
+    - **BTC and CKB prices:** the maker's live Binance price.
+    - **Buy card:** a live quote, asked half a second after typing stops and again 3 s before it expires.
+    - **Balances:** your channels and your JoyID wallet.
+  - **Parts of the design left out**, because Oppalix has nothing real to show for them:
+    - the Dashboard, Market and Portfolio tabs, and the phone's bottom bar (one page);
+    - the bell (no notifications);
+    - 24h volume and market cap (Binance's market, not ours);
+    - the portfolio's weekly change (no balance history);
+    - the Sell tab and the ⇅ button (selling isn't built, D23). *(The Sell tab came back with D28; the ⇅ button stays out.)*
+  - **Compare exchanges** becomes "Your channels": each side, a split bar, and the status.
+- **Price history:** two new service routes.
+  - `GET /prices` gives the live price.
+  - `GET /prices/history?range=1h|24h|1w|1m|1y` divides BTCUSDT closes by CKBUSDT closes from Binance's `GET /api/v3/klines`, bar by bar. That's the same public market data as D17, now with history. Each range is kept for 60 s, so open pages make few Binance requests.
+  - The page labels these "Binance's prices, before the maker's 1% spread".
+- **Why:**
+  - Felix's design.
+  - Through the service rather than from the browser, so the page has one source for prices. The service also already handles Binance's errors.
+- **Sources:**
+  - Binance `rest-api.md` ("Kline/Candlestick data": parameters, intervals, 1000-bar limit).
+  - Google Fonts css2 API (the font files).
+  - `light-dark()` and `color-scheme` were used without reading their docs in this session. The modern-web-guidance lookup was blocked. The page was checked in the built-in Chromium browser in both themes.
+- **Decided:** 2026-12-12, by Felix ("Yes, build it").
+
+### D28. Traders can sell cWBTC back for CKB (P1-3)
+- **What:**
+  - **The swap:** a sell is the same 8 steps as a buy with the two coins swapped.
+    - The trader's invoice (step 2) is for CKB.
+    - The maker's hold invoice (step 4) is for cWBTC: it carries cWBTC's type script, and its amount is in cWBTC units.
+    - The trader pays the cWBTC over its cWBTC channel (step 5), and the maker pays the CKB over the CKB channel (step 6).
+    - The lock times (D13), the invoice checks and the recovery rules don't change. `swap/units/legs.ts` says which coin each leg moves, and both the maker and the browser use it.
+  - **Price:** the trader sells an exact number of cWBTC units. It gets their CKB value at Binance's price less the 1% spread, rounded down to the shannon, so the rounding costs it less than one shannon. The same 1 to 100 CKB limits as a buy apply.
+  - **Limit:** the maker pays out from its own side of the trader's CKB channel, which holds the CKB that trader has paid it by buying. If that can't cover a sale, the quote is refused with the amount the maker holds. On 2026-12-12 the maker held 68.68322191 CKB on its side of Felix's channel, and Felix held 192 cWBTC units.
+  - **The API:** `POST /quotes` takes `{ traderPubkey, side: "sell", cwbtcAmount }`. A request without `side` is still a buy, so older clients work.
+  - **The log:** quote lines now record their side. Lines written before this replay as buys, since every swap then was one.
+  - **The browser:** the trade card has the design's Buy and Sell tabs (D27 had left Sell out).
+- **Why:** Felix, 2026-12-12: with buying only, a trader who bought cWBTC had no way back to CKB except closing the channel, which the app can't do and which pays out cWBTC, not CKB. Testers would hit this first.
+- **Found while building:** `encodeScript` used Node's `Buffer`, which the browser doesn't have. The browser only called it on a sell, to check the maker's cWBTC invoice. It now builds the hex with strings and still matches the bytes `parse_invoice` returned on Testnet.
+- **Sources:**
+  - fiber.world Invoice, "User Defined Tokens": an invoice is for a token when it carries `udt_type_script`, and its amount is in the token's base units.
+  - fiber.world Hold Invoice: paying a hold invoice is the same as paying a regular one.
+  - The `new_invoice` and `send_payment` RPC reference.
+- **Testnet evidence (2026-12-12), from our command-line trader node (`npm run trade -- --sell 30`):**
+  - The sell completed in 1.1 s: 30 cWBTC units for 10.62630912 CKB at 35,778,818.6 CKB per BTC, hash `0x5f5cd0f2…6215fe`.
+  - On the maker's node, its invoice is a token invoice for 30 units, now `Paid`, and its CKB payout `Success` with no fee.
+  - The trader's channels moved by exactly +10.62630912 CKB and −30 units.
+  - A 10 CKB buy run afterwards also completed, with exact balances.
+  - Refused with HTTP 400: 1 unit (under 1 CKB), 400 units (over 100 CKB), a missing amount, and an unknown side.
+  - Felix's sell from Chrome, 00:03:57 UTC: 200 cWBTC units for 70.85718781 CKB, `completed` 0.81 s after it started (hash `0x44c2b688…f719f`). On the maker's node, its cWBTC invoice for 200 units is `Paid` and its CKB payout `Success`, with no fee. His channels moved by exactly the quoted amounts: cWBTC 192 + 27 (a buy at 00:01) − 200 = 19 units; the maker's CKB side 68.68322191 + 9.74693442 − 70.85718781 = 7.57296852 CKB; no pending TLCs.
+- **Risks:**
+  - The maker now also holds cWBTC that traders sell back, so it carries the price risk both ways, as any market maker does.
+- **Decided:** 2026-12-12, by Felix ("make sure i can both buy and sell assets"; plan approved with "Yes, build it").
+
+### D29. The wallet button and menu in the header (P1-3)
+- **What:**
+  - **No wallet:** the header has a "Connect wallet" button that opens CCC's connector (JoyID only, as before). Setup step 1 keeps its own button.
+  - **Connected:** the button is the design's "● Connected ckt1…x8f2 ⌄". It opens a menu with:
+    - the wallet's name and icon;
+    - the full address and a Copy button;
+    - the CKB in the wallet;
+    - Disconnect, with a note that the channels stay with this browser's node.
+  - **The maker's status** is now its own pill next to the wallet button.
+  - **On a phone,** both pills keep their labels for screen readers only.
+- **Why:** Felix, 2026-12-12: the page had no clear way to connect a wallet. The header said "No wallet" and nothing more, and once connected you couldn't see the full address, copy it or disconnect.
+- **How:**
+  - The menu is an HTML `popover`, so Escape or a click outside closes it.
+  - It hangs under the button with CSS anchor positioning, which Chromium has (D23). Without it, the menu would show in the middle of the screen.
+  - Both were checked in the built-in Chromium 156 browser, not against the modern-web guidance, whose lookup is still blocked.
+- **Sources:**
+  - docs.nervos.org's CCC "Using the Wallet Connector" example (`useCcc()`'s `open` and `wallet`).
+  - `disconnect` isn't in the docs. It's in `@ckb-ccc/connector-react` 2.3.1's own types (`dist/hooks/useCcc.d.ts`).
+- **Known gap:** if a trader connects a different JoyID account from the one that funded the channels, closing the channels still pays the first account, and the page doesn't warn about it.
+- **Decided:** 2026-12-12, by Felix ("Yes, build it").
+
+### D30. Withdrawing to the wallet: a cooperative close, then the node's own CKB (P1-3)
+- **What:**
+  - **Withdraw card**, under "Your balances": "Withdraw to my wallet", then a confirm step, then "Close channels and withdraw".
+    - The confirm step lists what each channel sends back (your side plus its reserve: 100 CKB for the CKB channel, 185 CKB for the cWBTC one) and what you give up: new channels and the four setup steps to trade again.
+    - The button is off while a swap is running (a held payment on either side) or a channel is still opening.
+    - It closes each channel with `shutdown_channel`, `force: false` and no `close_script`, so each side goes to the shutdown script saved at opening, the JoyID lock.
+    - While it closes, its progress takes the trade card's place. It follows each channel with `list_channels` (`include_closed: true`) until `Closed`, then asks CKB until the closing transaction is committed, with an explorer link.
+    - A refused close says why. "Peer is offline" reads as "the maker is offline, try again in a minute".
+    - A close running when the page loads is followed too.
+  - **"Your node's CKB" card**, once no channel is open: sends everything the browser node's own key holds, plain CKB and any cWBTC, to the connected JoyID wallet in one transaction.
+    - It's signed with the node's stored CKB key through CCC's `SignerCkbPrivateKey`, so there's no JoyID popup. It first checks that key's lock is the node's address.
+    - The amounts shown are the built transaction's own, and the button sends exactly that.
+  - **No force close button.** Only if Felix decides on it later.
+- **Why:** Felix, 2026-12-12: the use case says the trader keeps custody, and until now there was no way back to the wallet. Test A showed a cooperative close pays the JoyID lock exactly. Test B showed that after a force close the trader's share lands on the node's own key, cWBTC included, so the sweep covers both coins (Felix: "Yes, build step 2").
+- **Sources:**
+  - `shutdown_channel` and `list_channels` (`include_closed`): fiber.world RPC reference. fiber-js 0.10.1 types: `shutdownChannel`, `ListChannelsParams`, `Channel.shutdown_transaction_hash`.
+  - Reserves: fiber.world Network Resources (100 CKB per side of a V2 CKB channel), Transfer Stablecoins (185 CKB per side for Testnet cWBTC), and Unidirectional Channels (the reserve comes back on close, less the closing fee).
+  - The token transfer follows docs.nervos.org "Create a Fungible Token": `SignerCkbPrivateKey`, the token balance with `getInputsUdtBalance`, xUDT's cell deps with `addCellDepsOfKnownScripts`, then the fee. The docs collect token cells with `completeInputsByUdt`; we use `completeInputsAll`, since the sweep sends every cell.
+  - CCC 1.24.0 (core): `completeInputsAll` collects only plain cells by default; `completeFeeChangeToLock` sends what's left to the wallet. cWBTC cells are found with the signer's `findCells` and cWBTC's type script, which matches by prefix (CCC's own filter code), so each cell's type is also checked exactly (`holdings/wallet-cwbtc.ts`).
+- **Checked:**
+  - Unit tests for the close (`close-channels.test.ts`).
+  - The sweep builder run read-only against Testnet on the native trader node's lock (3 cells: plain CKB and cWBTC): one cWBTC output to the JoyID lock, the rest as change to it, amounts balanced. Nothing signed or sent.
+  - Felix's withdrawal from Chrome on Testnet, 2026-12-12: both channels closed cooperatively in about a minute, and both closing transactions paid Felix's JoyID lock the exact amounts, and the node transfer sent 74.99992614 CKB there (PROJECT_STATE).
+- **Known gaps:**
+  - Whether the browser node (fiber-js) settles a force close by itself isn't tested (PROJECT_STATE, test B).
+  - The closing transactions pay the JoyID account that opened the channels, even if another one is connected now (D29's gap).
+  - A reload after a channel is `Closed` loses that channel's progress line; the funds are unaffected.
+  - ~~The page doesn't show the cWBTC a withdrawal returns, or the CKB held in that cWBTC cell.~~ Fixed 2026-12-12: "Your balances" shows both (PROJECT_STATE).
+  - ~~The node transfer collects token cells with the indexer's type filter, which matches by prefix, without an exact check.~~ Fixed 2026-12-12: it uses the same exact cWBTC finder as "Your balances" (PROJECT_STATE).
+- **Decided:** 2026-12-12, by Felix ("Yes, build step 2").
+
+### D31. "Your balances" counts every CKB in the wallet (P1-3)
+- **What:** a row "CKB held in your DOBs and other cells in JoyID", counted in the dollar total. With the plain CKB and the CKB held with cWBTC (D30), the CKB rows add up to the CKB in all the wallet's cells, the figure JoyID shows.
+- **Why:** Felix, 2026-12-12: Oppalix showed 18,276.69 CKB in the wallet and JoyID 180,482.69. The other 162,206 CKB sits as the capacity of DOB (Spore) cells, another token's cells and three cell types we didn't identify.
+- **How:**
+  - `holdings/wallet-capacity.ts` asks for the capacity of all live cells under each of the wallet's addresses (CCC's `client.getCellsCapacity`, lock search, no filter). The row is that total, less the plain CKB and the CKB held with cWBTC, and never below zero, since the three are separate reads.
+  - It's read every 10 s with the rest of the wallet.
+- **Sources:**
+  - CKB RPC reference, Indexer `get_cells_capacity`: "Returns the live cells capacity by the lock or type script". It doesn't say outright that a lock search with no filter includes cells with a type or data.
+  - Checked on Testnet instead: for Felix's JoyID lock it returned 180,482.68965975 CKB, the sum of all 22 cells listed one by one, and JoyID's own figure.
+- **Trade-off:** that CKB can't be traded. It only comes free by destroying the DOBs or moving those tokens, so the dollar total now includes value that isn't spendable.
+- **Still different from JoyID:** the dollar figure. Oppalix uses Binance's price (D17), about $0.0013 per CKB on 2026-12-12; JoyID's figure works out to about $0.00047, from a source we haven't found. Felix, 2026-12-12: "Keep Binance's price", the price Oppalix quotes trades at.
+- **Decided:** 2026-12-12, by Felix ("Yes, build it").
 
 ## Open decisions
 

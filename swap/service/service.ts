@@ -3,14 +3,14 @@
 // does the rest of each swap; journal.ts keeps the log.
 
 import { randomUUID } from "node:crypto";
-import { readyChannels } from "../fiber/channels.ts";
+import { cannotCarry, readyChannels } from "../fiber/channels.ts";
 import { getInvoiceStatus, maker, nodePubkey, parseInvoice } from "../fiber/fiber.ts";
 import { RpcError } from "../fiber/rpc.ts";
+import { checkTraderInvoice, createMakerInvoice } from "../maker/maker.ts";
 import { currentPrices, startPriceFeed } from "../pricing/price.ts";
-import { ckbPerBtc, priceSwap, QUOTE_TTL_MS, type Quote, quoteProblem } from "../pricing/quote.ts";
-import { checkCwbtcInvoice, createCkbInvoice } from "../protocol/maker.ts";
+import { ckbPerBtc, priceAsk, QUOTE_TTL_MS, type Quote, type QuoteAsk, quoteProblem } from "../pricing/quote.ts";
 import { errorMessage } from "../units/format.ts";
-import { fromHex } from "../units/hex.ts";
+import { amountOf, legs } from "../units/legs.ts";
 import { ledger, openJournal, record } from "./journal.ts";
 import { quoteEvent, swapStage } from "./lifecycle.ts";
 import { drive, lastError } from "./runner.ts";
@@ -41,29 +41,25 @@ export async function startService(): Promise<{ swaps: number; resumed: number; 
   return { swaps: ledger.swaps.size, resumed: unfinished.length, droppedLastLine };
 }
 
-/** A quote for a trader who wants to spend up to `maxCkb` shannons, if both channels can carry it. */
-export async function requestQuote(traderPubkey: string, maxCkb: bigint): Promise<Quote & { makerPubkey: string }> {
+/** A quote for a buy or a sell, if both channels can carry it. */
+export async function requestQuote(traderPubkey: string, ask: QuoteAsk): Promise<Quote & { makerPubkey: string }> {
   let prices: ReturnType<typeof currentPrices>;
   try {
     prices = currentPrices(Date.now());
   } catch (err) {
     throw new ServiceError("unavailable", errorMessage(err));
   }
-  const { ckbAmount, cwbtcAmount, problems } = priceSwap(prices, maxCkb);
+  const priced = priceAsk(prices, ask);
+  const { ckbAmount, cwbtcAmount, problems } = priced;
   if (problems.length > 0) throw new ServiceError("bad_request", problems.join("; "));
 
-  const { ckb, cwbtc } = await readyChannels(maker, traderPubkey);
-  if (!ckb || !cwbtc)
-    throw new ServiceError("conflict", "the maker has no ready CKB and cWBTC channels with this trader");
-  // Seen from the maker: the trader's CKB is the remote side of the CKB channel; the maker's cWBTC is its local side.
-  if (fromHex(ckb.remote_balance) < ckbAmount)
-    throw new ServiceError("conflict", "the trader's CKB channel can't cover this");
-  if (fromHex(cwbtc.local_balance) < cwbtcAmount)
-    throw new ServiceError("conflict", "the maker's cWBTC can't cover this");
+  const cannot = cannotCarry(await readyChannels(maker, traderPubkey), legs(ask.side), priced);
+  if (cannot !== undefined) throw new ServiceError("conflict", cannot);
 
   const quote: Quote = {
     quoteId: randomUUID(),
     traderPubkey,
+    side: ask.side,
     ckbAmount,
     cwbtcAmount,
     ckbPerBtc: ckbPerBtc(prices),
@@ -99,8 +95,9 @@ async function startNow(quoteId: string, traderInvoice: string): Promise<Started
   let paymentHash: string;
   try {
     paymentHash = (await parseInvoice(maker, traderInvoice)).data.payment_hash;
-    await checkCwbtcInvoice(traderInvoice, {
-      amount: quote.cwbtcAmount,
+    await checkTraderInvoice(traderInvoice, {
+      side: quote.side,
+      amount: amountOf(legs(quote.side).traderGets, quote),
       paymentHash,
       traderPubkey: quote.traderPubkey,
     });
@@ -115,7 +112,11 @@ async function startNow(quoteId: string, traderInvoice: string): Promise<Started
   const payByMs = Date.now() + PAYMENT_WINDOW_MS;
   record({ type: "swap_started", at: new Date().toISOString(), paymentHash, quoteId, traderInvoice, payByMs });
   try {
-    const { invoice_address: makerInvoice } = await createCkbInvoice(paymentHash, quote.ckbAmount);
+    const { invoice_address: makerInvoice } = await createMakerInvoice(
+      paymentHash,
+      quote.side,
+      amountOf(legs(quote.side).traderPays, quote),
+    );
     record({ type: "invoice_created", at: new Date().toISOString(), paymentHash, makerInvoice });
     return { paymentHash, makerInvoice, payByMs };
   } finally {
@@ -130,6 +131,7 @@ export function swapStatus(paymentHash: string): Record<string, unknown> {
   const quote = ledger.quotes.get(swap.quoteId);
   return {
     paymentHash,
+    side: quote?.side,
     stage: swapStage(swap),
     ckbAmount: quote?.ckbAmount,
     cwbtcAmount: quote?.cwbtcAmount,

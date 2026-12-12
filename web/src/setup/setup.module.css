@@ -1,0 +1,111 @@
+/* The setup card: the checklist that takes the trade card's place until setup is done, and the forms inside
+   its steps. */
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 22px 24px 8px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+}
+
+.title {
+  font-size: 26px;
+}
+
+.steps {
+  list-style: none;
+  padding: 0;
+  display: grid;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 12px;
+  padding-block: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.step:first-child {
+  border-top: 0;
+}
+
+.marker {
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.step[data-state="current"] .marker {
+  color: var(--on-ink);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.step[data-state="done"] .marker {
+  color: var(--up);
+  background: var(--up-bg);
+  border-color: transparent;
+}
+
+.step[data-state="later"] {
+  color: var(--muted);
+}
+
+.content {
+  display: grid;
+  gap: 12px;
+  min-inline-size: 0;
+}
+
+.stepTitle {
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.35;
+  padding-top: 5px;
+}
+
+.body {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  font-size: 14px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.field input {
+  inline-size: 9rem;
+  font-size: 15px;
+}
+
+.folded {
+  font-size: 14px;
+  color: var(--muted);
+  padding: 14px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-box);
+}
+
+.folded summary {
+  cursor: pointer;
+}

@@ -1,6 +1,6 @@
 # Project state
 
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-12
 
 ## Implemented
 
@@ -258,6 +258,125 @@ After the step-6 fix, with `--bursts 50,125 --held 126`, then `--held 126` again
 - **Found:** fiber-js 0.10.1's types name invoice attributes in PascalCase (`FinalHtlcMinimumExpiryDelta`), but the browser node returns them in snake_case like the RPC, which is what `checkInvoice` reads; the check passed on this swap.
 - **Also:** the secret helpers moved from `swap/protocol/checks.ts` to `secret.ts`, because they use Node's crypto and the browser loads `checkInvoice`. The channel panels re-read every 10 s once ready, so balances follow swaps. To keep folders at 10 files or fewer, the channel panels moved to `web/src/channels/` and the swap panel to `web/src/trade/`; the trade's types are in `trade-types.ts`, keeping `trade.ts` under 150 lines.
 - **Checks:** lint, typecheck, 104 tests and the build pass.
+
+**P1-3: reconnecting after a dropped WebSocket (D21).** Done 2026-12-11.
+
+- **What it does:** one watcher for the page (`web/src/fiber/maker-link.ts`, run by `use-maker-link.ts`) checks every 5 s whether the maker's pubkey is in the node's `listPeers`. If not, it dials again, waiting 1, 2, 4, 8, 16, then 30 s between failed tries, one dial at a time, and tries at once when the browser comes back online or the tab is shown again. The maker line updates live ("not connected (reason). Trying again at …, attempt n"), and the quote and swap buttons only work while the maker is connected. A swap in flight keeps its 60 s waits; if the link isn't back in time, the page cancels its own invoice as before, so P stays secret.
+- **Why polling:** fiber-js has no connect or disconnect events (WASM Node). The config reference's `enable_peer_reconnect_backoff` (default on) reconnects peers with active channels, but the docs don't give its schedule or say the browser node runs it.
+- **Drop test, 22:45:45 UTC (Felix approved):** the maker called `disconnect_peer` for Felix's node. It left the maker's peers within 3 ms and was back 5.9 s later, with both channels still `ChannelReady`. That fits the page's 5 s check plus a dial, but from the maker's side we can't tell whether the page or the node itself redialled.
+- **Swap after the reconnect, 22:46:39 UTC:** 9.96313383 CKB for 0.00000028 cWBTC, `completed` 0.81 s after it started. Felix also ran three more swaps from the page at 22:29, 22:45:00 and 22:45:20, all `completed`. Over the five browser swaps the channels moved by exactly the quoted totals: CKB maker 49.29997102 / trader 50.70002898; cWBTC maker 0.00099862 / trader 0.00000138; no pending TLCs.
+- **Checks:** lint, typecheck, 109 tests (5 new for the watcher) and the build pass.
+
+**P1-3: the page in Felix's Trading App design (D27).** Built 2026-12-12; Felix's check in Chrome is still to come.
+
+- **What changed:**
+  - The page now has the design's two columns: the market on the left, the Buy card on the right, and stacked on a phone. It comes in light and dark, with Inter and Space Grotesk.
+  - The Buy card quotes live as you type. Its 25/50/75/Max buttons are shares of the CKB you can spend in your channel, capped at the 100 CKB quote limit.
+  - Until setup is done, the setup steps take the Buy card's place.
+  - "Your channels" replaces the design's exchange comparison, and "Your balances" its portfolio card.
+  - The parts of the design with no real data behind them are left out; D27 lists them.
+- **Service:** `GET /prices` and `GET /prices/history?range=…` (`swap/pricing/history.ts`).
+  - Tried against Binance on 2026-12-12: 60, 96, 84, 90 and 365 points for 1h, 24h, 1w, 1m and 1y.
+  - A bad range gets a 400.
+  - The service was restarted with them.
+- **Replaced from the 2026-12-12 morning layout:**
+  - Atkinson Hyperlegible fonts, removed.
+  - `SwapPanel`, now `BuyCard` with `use-live-quote` and `use-swap`.
+  - `ChannelBars`, now `holdings/ChannelsTable`.
+  - `NodeStatus` and `WalletStatus`: the header pill, `NodeFooter` and `use-wallet-account`.
+  - `use-every`, now the shared `channels/use-channels.ts`.
+- **Checked in the built-in browser:**
+  - Desktop at 1440 px in light and dark, and a phone at 390 px.
+  - The chart's hover and the 1w range.
+  - That browser can't run the Fiber node, so its isolation check was turned off in the tab to see the layout.
+- **Not checked yet:** the Buy card, "Your channels" and "Your balances" with a real wallet and channels, which Felix's Chrome has.
+- **Checks:** lint, typecheck, 120 tests (4 new for the price history, 7 for the chart math) and the build pass. Every file is under 150 lines, and every folder holds 3 to 10 files.
+
+**P1-3: selling cWBTC back for CKB (D28) and the wallet button (D29).** Built 2026-12-12. Felix's sell from Chrome worked; the wallet menu is still to be checked in Chrome.
+
+- **Selling:**
+  - The swap service quotes and runs sells: `POST /quotes` with `side: "sell"` and `cwbtcAmount`.
+  - The maker's hold invoice is then for cWBTC, and it pays the trader in CKB.
+  - The quote is refused when the maker's side of the trader's CKB channel can't cover the sale, and says how much it holds.
+- **Testnet, our command-line trader node:**
+  - `npm run trade -- --sell 30` sold 30 cWBTC units for 10.62630912 CKB in 1.1 s (hash `0x5f5cd0f2…6215fe`).
+  - On the maker's node: its token invoice is `Paid` and its CKB payout `Success`, with no fee. The channels moved exactly as quoted.
+  - A 10 CKB buy afterwards also completed exactly.
+  - Bad sell requests get a 400 with the reason.
+  - The service was restarted on the new code and replayed its 811 logged swaps; none needed resuming.
+- **The page:**
+  - The trade card has Buy and Sell tabs.
+  - Sell takes cWBTC with 25/50/75/Max of what you hold, and shows what the maker can pay.
+  - The steps under the button name the right coins.
+- **Wallet:**
+  - The header has a "Connect wallet" button.
+  - Once connected, the design's "● Connected ckt1…x8f2 ⌄" button opens a menu: full address, Copy, the wallet's CKB, Disconnect.
+  - The maker's status has its own pill.
+- **Code moves:**
+  - The maker's steps moved to a new `swap/maker/` folder, with step 6 in `payout.ts`. `maker.ts` had grown past 150 lines, and `swap/protocol/` already held 10 files.
+  - `swap/units/legs.ts` says which coin each leg moves.
+  - `encodeScript` no longer uses Node's `Buffer`, which the browser lacks; it's needed on a sell.
+- **Checked in the built-in browser:**
+  - The Connect wallet button opens CCC's connector with JoyID only.
+  - The header at 1440 px and 390 px.
+  - The wallet menu's look and position under the button, from a copy of its markup with the real styles (that browser can't connect JoyID).
+  - Escape closes the menu.
+- **Testnet, the browser:** Felix's sell from Chrome, 00:03:57 UTC: 200 cWBTC units for 70.85718781 CKB, `completed` 0.81 s after it started (hash `0x44c2b688…f719f`). On the maker's node, its cWBTC invoice for 200 units is `Paid` and its CKB payout `Success`, with no fee. His channels moved by exactly the quoted amounts: cWBTC 192 + 27 (a buy at 00:01) − 200 = 19 units; the maker's CKB side 68.68322191 + 9.74693442 − 70.85718781 = 7.57296852 CKB; no pending TLCs.
+- **Not checked yet:** the real wallet menu, including Copy and Disconnect.
+- **Checks:** lint, typecheck, 129 tests (new: sell pricing, the channel cover check, old log lines as buys, two browser sells) and the build pass. Every file is under 150 lines, and every folder holds 3 to 10 files.
+
+**P1-3: closing tests before building withdrawals (Felix approved 2026-12-12).** Run on Testnet with the native nodes, from scratchpad scripts (not in the repo). Each test opened a new 200 CKB channel from the trader node and a new 0.001 cWBTC channel from the maker. Both named Felix's JoyID lock as the trader's shutdown script, as the browser's channels do. Then 5 CKB went to the maker and 50 cWBTC units to the trader, pinned to the new channels with `build_router` + `send_payment_with_router`. The trader node's two older channels didn't move.
+
+- **Test A, a cooperative close by the trader: passed.**
+  - The trader called `shutdown_channel` with no `close_script`.
+  - Both channels were `Closed` (`COOPERATIVE`) in about 84 s.
+  - Both closing transactions were committed in block 23,357,733:
+    | Channel | Closing tx | To Felix's JoyID lock | To the maker |
+    |---|---|---|---|
+    | CKB | `0xe5290b89…98f7c` | 194.9999947 CKB | 105 CKB |
+    | cWBTC | `0x13051f51…1d337` | 50 cWBTC units + 184.99999223 CKB | 99,950 units + 185 CKB |
+  - The amounts are exact.
+    - CKB channel: the 200 CKB funding (with its 100 CKB reserve) less the 5 CKB paid, less the trader's fee of 0.0000053 CKB.
+    - cWBTC channel: the 185 CKB reserve less a fee of 0.00000777 CKB.
+  - So a JoyID lock saved at opening does receive a cooperative close. The RPC reference says `close_script` supports only the secp256k1 sighash-all lock, but that limit applies to the override, not to the saved script.
+- **Test B, the maker force-closes while the trader is offline: the trader's share does not reach JoyID.**
+  - The trader node was frozen with `kill -STOP`, then the maker called `shutdown_channel` with `force: true` at 03:37 UTC.
+  - Each commitment transaction locked the whole channel in one commitment-lock cell, committed at 03:37:53 in epoch 14,355.
+  - About one epoch later, at block 23,360,617, the maker settled **only its own share**. The trader's share stayed in a new commitment-lock cell: 194.99999543 CKB, and 184 CKB + 50 cWBTC units.
+  - Resumed with `kill -CONT` at 07:55, the trader node's **watchtower** settled that share within 2 minutes (`0x9ea9926e…d731`, `0x37aa55a6…96e9`). It paid **the trader node's own key**, not the JoyID shutdown script, and paid the fees from that key's other cells.
+  - So after a force close, the trader's funds need the trader's node, with its keys and channel data, and they land on the node's key. Losing the browser's data while a channel is open can lose the trader's share.
+- **Not checked:** whether the browser's node (fiber-js) runs the same watchtower settlement. The docs recommend a native always-online `fnn` for watchtower work. The WASM source we read requires either a standalone watchtower URL or the built-in one, which is enabled by default. A force close started by the trader wasn't tested.
+- **Problems on the way:**
+  - Opening both of a test's channels at once failed. The trader key's cells were held by the first funding transaction ("capacity not enough", value 185), and Fiber dropped the second opening. Opening one at a time worked.
+  - The public RPC `testnet.ckbapp.dev` stalled fundings for up to 22 minutes ("Actor handle took too long", `error sending request`). It also reset connections and refused Python's default User-Agent with a 403.
+
+**P1-3: withdrawing to the wallet (D30, Felix approved 2026-12-12).** Built. Felix's first withdrawal from Chrome closed both channels and sent the node's own CKB to JoyID on Testnet 2026-12-12.
+- **Built**, in `web/src/withdraw/`:
+  - A Withdraw card under "Your balances", with a confirm step, that closes both channels cooperatively to the JoyID lock and follows each close until CKB commits it.
+  - A "Your node's CKB" card, shown once no channel is open, that sends the browser node's own CKB and any cWBTC to the wallet, signed with the node's key.
+  - The channel store now lists closing channels apart (`closing`), so a closing channel isn't shown as opening and can't trade.
+- **Checks:**
+  - lint, typecheck, 135 tests (6 new) and the build pass.
+  - The sweep builder ran read-only against Testnet on the native trader node's lock: 3 inputs (plain CKB and cWBTC) became one cWBTC output to the JoyID lock and the rest as change to it, fee 0.0001136 CKB, amounts balanced. Nothing was signed or sent.
+- **Felix's withdrawal from Chrome, 2026-12-12:** both channels went `ShuttingDown` at 08:25:29 UTC and `Closed` (`COOPERATIVE`) by 08:26:29, as seen from the maker. Both closing transactions were committed in block 23,360,949, with exact amounts:
+  | Channel | Closing tx | To Felix's JoyID lock | To the maker |
+  |---|---|---|---|
+  | CKB | `0x92729f5d…ed945` | 162.72606287 CKB (Felix's 62.72606817 + the 100 CKB reserve, less a 0.0000053 CKB fee) | 137.27393183 CKB |
+  | cWBTC | `0xe2c5e7fb…ba5a4` | 100 cWBTC units + 184.99999223 CKB (the 185 CKB reserve, less a 0.00000777 CKB fee) | 99,900 units + 185 CKB |
+- **The node transfer, from Chrome:** `0xbb97a3c6…562e`, signed with the browser node's key, committed in block 23,360,976: one input, 74.99992614 CKB to Felix's JoyID lock as a plain cell. Felix's screenshot showed both channels "back in your wallet" with their explorer links, the "Done" note, and the node card's "Sent … waiting for CKB to confirm it".
+- **Gap found, then fixed the same day (Felix: "Yes, build it"):** the page didn't show what a withdrawal returns in cWBTC. "Your balances" has no cWBTC-in-JoyID row, and its "CKB in JoyID" comes from CCC's `getBalance`, which counts only plain cells (no type script, no data; CCC 1.24.0 `getBalanceSingle`). So the cWBTC channel's 100 units and the 184.99999223 CKB that came back with them, in one xUDT cell, don't show anywhere on the page. Felix's JoyID lock now holds two such cWBTC cells (test A's and this one): 150 units in 369.99998446 CKB.
+- **The fix:** "Your balances" now also shows "cWBTC in JoyID" and "CKB held with your cWBTC in JoyID", both in the dollar total. `holdings/wallet-cwbtc.ts` finds the wallet's cWBTC cells with the CCC signer's `findCells` (cWBTC's type script as the filter) and checks each cell's type exactly, because the filter matches by prefix (CCC 1.24.0's own filter does the same). It's read every 10 s with the CKB balance.
+  - Checks: lint, typecheck, 138 tests (3 new) and the build pass. A read-only run against Felix's JoyID lock found 150 units (0.0000015 cWBTC) in 369.99998446 CKB, matching CKB's own cell list. Nothing signed or sent.
+  - Felix's Chrome, 2026-12-12: the rows showed 0.0000015 cWBTC in JoyID ($0.07), 17,906.69 CKB in JoyID ($23.74) and 370 CKB held with the cWBTC ($0.49), total $24.31. That matches CKB's cell list. The rows add up to $24.30 because each is rounded on its own, while the total is rounded once from the exact values.
+  - Found on the way, then fixed (Felix: "Yes, fix it"): the node transfer (`withdraw/sweep-node.ts`) collected token cells with the same prefix filter and no exact check, so a token whose type script merely starts with cWBTC's would have been swept in and its tokens lost. It now takes its token inputs from the same exact finder as "Your balances" (`cwbtcCells`). Checks: 139 tests (1 more) pass, and the read-only build on the native trader node's lock gave the same transaction as before.
+  - Whether the browser node settles a force close by itself (test B).
+- **Problem on the way:** CCC's default Testnet client hung in Node (no answer in 8 minutes). The dry run worked over `https://testnet.ckb.dev/`. The app runs in the browser and wasn't affected.
+
+**P1-3: "Your balances" counts every CKB in the wallet (D31, Felix approved 2026-12-12).** Built and checked in Felix's Chrome 2026-12-12.
+- A row "CKB held in your DOBs and other cells in JoyID", so the CKB rows add up to what JoyID shows.
+- **Checks:** lint, typecheck, 142 tests (3 new) and the build pass. A read-only run against Felix's JoyID lock: 180,482.68965975 CKB in all = 17,906.68967529 plain + 369.99998446 with cWBTC + 162,206 in other cells. Nothing signed or sent.
+- **Felix's Chrome, 2026-12-12:** 17,906.69 + 370 + 162,206 = 180,482.69 CKB, the same as JoyID's 180,482.6896. JoyID's DOBs tab lists four DOBs of 71,544, 17,082, 46,236 and 24,192 CKBytes (159,054 in all), inside the 162,206 row.
+- **Still different from JoyID:** the dollar total, $238.49 against $84.04, only because the CKB price differs: Binance's $0.001321 against JoyID's implied $0.000466. Felix kept Binance's price (D31).
 
 ## Broken
 

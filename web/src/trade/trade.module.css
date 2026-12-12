@@ -1,0 +1,142 @@
+/* The trade card, sized from the design's Trade board. */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Buy and Sell, as the design's tabs: the chosen one underlined, the other muted. */
+.tabs {
+  display: flex;
+  gap: 24px;
+}
+
+.tabs button {
+  min-block-size: 0;
+  padding: 0 0 2px;
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 600;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+}
+
+.tabs button[aria-pressed="true"] {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}
+
+.boxes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.box {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 22px 24px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+}
+
+.boxHead,
+.boxBody {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.boxHead {
+  align-items: center;
+}
+
+.boxBody {
+  align-items: flex-end;
+}
+
+.coin {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 600;
+}
+
+.heading {
+  color: var(--muted);
+}
+
+.amount {
+  min-inline-size: 0;
+  inline-size: 100%;
+  min-block-size: 0;
+  padding: 0;
+  font-family: var(--font-display);
+  font-size: clamp(32px, 4vw, 46px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.balance {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.balance strong {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.shares {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.shares button {
+  padding: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.shares button[aria-pressed="true"] {
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--card);
+  border-color: var(--ink);
+}
+
+.swap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-block-size: 64px;
+  font-size: 18px;
+}
+
+.note {
+  font-size: 14px;
+  color: var(--muted);
+}

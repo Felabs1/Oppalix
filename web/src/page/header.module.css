@@ -1,0 +1,91 @@
+/* The header: the name, the maker's pill, the wallet button (which reuses the pill) and the theme button.
+   On a phone the pills keep their labels for screen readers only. */
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.name {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.network {
+  font-size: 13px;
+  color: var(--muted);
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--pill);
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  block-size: 52px;
+  padding: 0 18px 0 16px;
+  font-weight: 500;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--pill);
+}
+
+.dot {
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+  box-shadow: 0 0 0 4px var(--chip);
+}
+
+.dot[data-state="connected"] {
+  background: var(--up);
+  box-shadow: 0 0 0 4px var(--up-bg);
+}
+
+.dot[data-state="reconnecting"] {
+  background: var(--down);
+  box-shadow: 0 0 0 4px var(--down-bg);
+}
+
+.pillLabel {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.away {
+  flex-basis: 100%;
+  font-size: 14px;
+  color: var(--down);
+}
+
+@media (width < 520px) {
+  .network {
+    display: none;
+  }
+
+  .pillLabel {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}

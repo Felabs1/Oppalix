@@ -1,30 +1,71 @@
-// The app's top level. fiber-js shares memory between its workers with SharedArrayBuffer,
-// which browsers only give to cross-origin isolated pages, and the docs say to check
-// crossOriginIsolated before creating a Fiber instance. So the trader screens only show
-// where that check passes (D23).
+// The app's top level. fiber-js shares memory between its workers with SharedArrayBuffer, which browsers
+// only give to cross-origin isolated pages, and the docs say to check crossOriginIsolated before creating
+// a Fiber instance, so the trader screens only show where that check passes (D23).
 // https://www.fiber.world/docs/build/sdk/wasm-node
-import { CkbChannelPanel } from "./channels/CkbChannelPanel.tsx";
-import { CwbtcChannelPanel } from "./channels/CwbtcChannelPanel.tsx";
-import { NodeStatus } from "./NodeStatus.tsx";
-import { NodeTopUp } from "./NodeTopUp.tsx";
-import { SwapPanel } from "./trade/SwapPanel.tsx";
+// The layout is Felix's Trading App design: the market on the left, the trade card on the right. Until setup
+// is done, the setup card takes the trade card's place; after that, setup folds into one line. While a
+// withdrawal is closing the channels, its progress takes that place (D30).
+import { ccc } from "@ckb-ccc/connector-react";
+import { isReady, useChannels } from "./channels/use-channels.ts";
+import { BalancesCard } from "./holdings/BalancesCard.tsx";
+import { ChannelsTable } from "./holdings/ChannelsTable.tsx";
+import { MarketPanel } from "./market/MarketPanel.tsx";
+import { useLivePrice } from "./market/use-market.ts";
+import { AppHeader } from "./page/AppHeader.tsx";
+import { NodeFooter } from "./page/NodeFooter.tsx";
+import s from "./page/page.module.css";
+import { SetupSteps } from "./setup/SetupSteps.tsx";
+import { TradeCard } from "./trade/TradeCard.tsx";
 import { UseChromeNotice } from "./UseChromeNotice.tsx";
+import { useWalletAccount } from "./wallet/use-wallet-account.ts";
 import { WalletProvider } from "./wallet/WalletProvider.tsx";
-import { WalletStatus } from "./wallet/WalletStatus.tsx";
+import { NodeSweep } from "./withdraw/NodeSweep.tsx";
+import { useWithdraw } from "./withdraw/use-withdraw.ts";
+import { WithdrawCard } from "./withdraw/WithdrawCard.tsx";
 
 export function App() {
   if (!window.crossOriginIsolated) return <UseChromeNotice />;
   return (
     <WalletProvider>
-      <main>
-        <h1>Oppalix</h1>
-        <NodeStatus />
-        <WalletStatus />
-        <CkbChannelPanel />
-        <NodeTopUp />
-        <CwbtcChannelPanel />
-        <SwapPanel />
-      </main>
+      <Page />
     </WalletProvider>
+  );
+}
+
+function Page() {
+  const signer = ccc.useSigner();
+  const account = useWalletAccount();
+  const live = useLivePrice();
+  const channels = useChannels();
+  const withdraw = useWithdraw();
+  const read = channels.status === "read" ? channels : undefined;
+  const ready = signer !== undefined && isReady(read?.ckb) && isReady(read?.cwbtc);
+  const noChannels = read && !read.ckb && !read.cwbtc && read.closing.length === 0 && !withdraw.active;
+
+  return (
+    <div className={s.page}>
+      <div className={s.frame}>
+        <AppHeader account={account} />
+        <main className={s.columns}>
+          <div className={s.column}>
+            <MarketPanel live={live} />
+            <ChannelsTable />
+          </div>
+          <div className={s.side}>
+            {withdraw.active ? <WithdrawCard withdraw={withdraw} /> : ready ? <TradeCard /> : <SetupSteps />}
+            {signer && <BalancesCard account={account} live={live} />}
+            {signer && !withdraw.active && <WithdrawCard withdraw={withdraw} />}
+            {signer && noChannels && <NodeSweep />}
+            {ready && <SetupSteps />}
+          </div>
+        </main>
+        <NodeFooter />
+      </div>
+      {ready && (
+        <a className={s.jump} href="#trade">
+          Buy or sell
+        </a>
+      )}
+    </div>
   );
 }
