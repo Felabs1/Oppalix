@@ -46,9 +46,9 @@ In priority order. **P0** is needed for a working hackathon demo, **P1** complet
   - [x] the maker's pubkey built into the app, so the app checks it is talking to our maker: the peer check (W2) and the quote check. Done 2026-12-11
   - [x] quote and swap screens with clear status. First browser swap completed on Testnet 2026-12-11
   - [x] reconnecting after a dropped WebSocket (D21). Drop test passed on Testnet 2026-12-11
-  - [ ] the page in Felix's Trading App design (D27). Built 2026-12-12; waiting for Felix's check in Chrome
+  - [x] the page in Felix's Trading App design (D27). Built 2026-12-12; Felix checked it in Chrome in a full run from a clean node, 2026-12-12
   - [x] selling cWBTC back for CKB (D28). Felix's sell from Chrome completed on Testnet 2026-12-12
-  - [ ] the header's wallet button and menu (D29). Built 2026-12-12; waiting for Felix's check in Chrome
+  - [x] the header's wallet button and menu (D29). Built 2026-12-12; Felix checked it in Chrome in a full run from a clean node, 2026-12-12
   - [x] withdrawing to the wallet: a cooperative close of both channels, then the node's own CKB and cWBTC (D30). Felix's withdrawal from Chrome completed on Testnet 2026-12-12, and "Your balances" shows the cWBTC it returned
   - ~~the keys: passphrase encryption, an encrypted backup and a restore~~ Dropped 2026-12-12 by Felix: it puts a screen in front of every trader (D32)
   - one browser node connecting, opening a channel and completing a swap through the Cloudflare tunnel (D21)

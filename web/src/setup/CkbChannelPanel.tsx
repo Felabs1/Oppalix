@@ -60,7 +60,8 @@ export function CkbChannelPanel() {
   if (!signer) return null;
   if (channels.status === "checking") return <p>Checking your channels…</p>;
   if (channels.status === "failed") return <p role="alert">Couldn't read your channels. {channels.error}</p>;
-  if (channels.ckb) return <ChannelState channel={channels.ckb} />;
+  // Signing comes before the channel's state: the channel list shows the new channel while it waits for
+  // the signature, and its "Opening" state would otherwise hide the Sign button.
   if (step.name === "busy") return <p>{step.doing}</p>;
   if (step.name === "sign") {
     return (
@@ -75,6 +76,7 @@ export function CkbChannelPanel() {
       </>
     );
   }
+  if (channels.ckb) return <ChannelState channel={channels.ckb} />;
   return (
     <>
       {step.name === "failed" && <p role="alert">Couldn't open the channel. {step.message}</p>}
