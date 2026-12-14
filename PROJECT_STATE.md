@@ -424,7 +424,10 @@ After the step-6 fix, with `--bursts 50,125 --held 126`, then `--held 126` again
 
 Left to Felix: the maker's status showing as a bare dot on a phone. Not checked on a real phone.
 
-**The server maker's funding timeout (D36, P1-3 W4 follow-up).** 2026-12-14. `nodes/server-maker/config.yml` now drops a channel opening a trader never finished after 30 minutes instead of Fiber's default day, so unfinished openings can't hold the maker's ten 1,000 CKB cells and block new traders. fnn v0.10.1 knows the setting, and the file parses with it. Not live yet: it needs Felix to pull the change on the VM and restart the maker.
+**The server maker's funding timeout (D36, P1-3 W4 follow-up).** 2026-12-14. `nodes/server-maker/config.yml` now drops a channel opening a trader never finished after 30 minutes instead of Fiber's default day, so unfinished openings can't hold the maker's ten 1,000 CKB cells and block new traders. fnn v0.10.1 knows the setting, and the file parses with it.
+- **Live 2026-12-14 (commit `9856491`), Felix ran each step:** the maker container reads `~/fiber-node/config.yml` (mounted at `/fiber`, `FIBER_HOME=/fiber`, no `FIBER_CONFIG`), not the git clone. Felix pulled the clone, checked that the live file differed from the repo's only by the 5 new lines, kept the old one as `~/fiber-node/config.yml.bak-2026-12-14`, copied the new one in and restarted `fiber-maker`.
+- **After the restart:** running, no error lines in the log, version 0.10.1, 6 peers. `channel_count` was 0, because the maker had no open channels: `list_channels` with closed ones lists 4, all `Closed`, from Felix's earlier runs and withdrawals.
+- **Not seen yet:** the timeout itself. It shows only when an opening is left unfinished for 30 minutes; the maker's log should then say "Abort funding on timeout" (`channel.rs`, info level).
 
 ## Broken
 
@@ -449,7 +452,7 @@ Left to Felix: the maker's status showing as a bare dot on a phone. Not checked 
 
 ## Next
 
-P0, P1-1 and P1-2 are done. P1-3, the trader web app, works end to end: connect JoyID, open both channels, buy, sell back and withdraw. Its W4 follow-ups: the maker's funding timeout is set to 30 minutes in the server config (D36) and waits for the server restart; a cancel button for an opening left unsigned after a reload, and why one opening stalled in the browser, still wait for Felix's decision.
+P0, P1-1 and P1-2 are done. P1-3, the trader web app, works end to end: connect JoyID, open both channels, buy, sell back and withdraw. Its W4 follow-ups: the server maker's funding timeout is 30 minutes, live since 2026-12-14 (D36); a cancel button for an opening left unsigned after a reload, and why one opening stalled in the browser, still wait for Felix's decision.
 
 P1-7 is done: the app went live at https://oppalix.felabs.dev on 2026-12-14, and the VM's swap time and data use are measured (D22).
 
