@@ -1,8 +1,9 @@
-// Calls to the swap service (swap/service/server.ts), through the dev server's /api proxy (vite.config.ts).
-// P1-7 points SERVICE_URL at the deployed service. Amounts come as decimal strings of base units.
+// Calls to the swap service (swap/service/server.ts): the server's in a production build (web/.env.production,
+// P1-7), else the dev server's /api proxy (vite.config.ts). Amounts come as decimal strings of base units.
 import type { QuoteAsk } from "../../../swap/pricing/quote.ts";
+import { buildSetting } from "../build-setting.ts";
 
-const SERVICE_URL = "/api";
+const SERVICE_URL = buildSetting("VITE_SERVICE_URL") ?? "/api";
 
 export type QuoteReply = {
   quoteId: string;

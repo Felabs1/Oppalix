@@ -2,12 +2,13 @@
 // the maker as connected once the node's peer list shows that pubkey, whoever answers at the address.
 import type { Fiber } from "@nervosnetwork/fiber-js";
 import { sameHex } from "../../../swap/units/hex.ts";
+import { buildSetting } from "../build-setting.ts";
 
-/** The development maker on this Mac (nodes/maker). P1-7 replaces both with the deployed maker's. */
+/** The server maker in a production build (web/.env.production, P1-7), else the Mac's maker (nodes/maker). */
 export const MAKER = {
-  pubkey: "02d42789b34aa9d38b63ddb2332eb4e5d1d1e537538961572bf3cdf256521d2686",
+  pubkey: buildSetting("VITE_MAKER_PUBKEY") ?? "02d42789b34aa9d38b63ddb2332eb4e5d1d1e537538961572bf3cdf256521d2686",
   // /ws/ only for local development; an HTTPS page must use /wss/ (D21, docs: WASM Node)
-  address: "/ip4/127.0.0.1/tcp/8228/ws",
+  address: buildSetting("VITE_MAKER_ADDRESS") ?? "/ip4/127.0.0.1/tcp/8228/ws",
 };
 
 const CONNECT_TIMEOUT_MS = 15_000;

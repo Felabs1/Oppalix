@@ -1,0 +1,5 @@
+# Cloudflare Pages: the same isolation headers the Vite dev server sends (vite.config.ts, D23).
+# fiber-js needs a cross-origin isolated page: https://www.fiber.world/docs/build/sdk/wasm-node
+/*
+  Document-Isolation-Policy: isolate-and-credentialless
+  Cross-Origin-Resource-Policy: cross-origin
