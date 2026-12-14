@@ -1,6 +1,6 @@
 # Project state
 
-**Last updated:** 2026-12-12
+**Last updated:** 2026-12-14
 
 ## Implemented
 
@@ -132,6 +132,7 @@ After the step-6 fix, with `--bursts 50,125 --held 126`, then `--held 126` again
 - **The source:** at tag `v0.10.1`, the same commit as the npm package (`d9b6bbd`).
   - **The typed API can't make or settle a hold invoice.** `newInvoice`'s type requires `payment_preimage` and has no `payment_hash`, and there's no `settleInvoice` method. 0.11.0-rc2 is the same.
   - **The WASM build underneath can.** It uses native `fnn`'s invoice handler, where both fields are optional, and it exports `settle_invoice`, which fiber-js's public `invokeCommand` could reach. We don't rely on that.
+  - **Confirmed by an answer I received on 2026-12-14:** fiber-js supports it, with no `settleInvoice` wrapper yet; call `fiber.invokeCommand("settle_invoice", [{ payment_hash, payment_preimage }])` directly. Nothing changes for Oppalix: the browser trader still needs no hold invoice (D3).
 - **The decision:** the browser trader uses an ordinary invoice created with `P`; only the maker keeps a hold invoice (D3). Fiber's source checks token, amount, hash algorithm, lock time and that the invoice is open before such an invoice settles.
 - **The test:** a scratchpad script (not in the repo) ran one swap through the running service with an ordinary trader invoice. The trader never called `settle_invoice`.
 
@@ -393,6 +394,18 @@ After the step-6 fix, with `--bursts 50,125 --held 126`, then `--held 126` again
 - **Felix's Chrome, 2026-12-12:** 17,906.69 + 370 + 162,206 = 180,482.69 CKB, the same as JoyID's 180,482.6896. JoyID's DOBs tab lists four DOBs of 71,544, 17,082, 46,236 and 24,192 CKBytes (159,054 in all), inside the 162,206 row.
 - **Still different from JoyID:** the dollar total, $238.49 against $84.04, only because the CKB price differs: Binance's $0.001321 against JoyID's implied $0.000466. Felix kept Binance's price (D31).
 
+**P1-7: the maker deployed (D5, D21, D22, D33).** 2026-12-13 to 2026-12-14. Felix ran every server and dashboard step himself. The app is live at https://oppalix.felabs.dev.
+- **The VM:** `oppalix-maker`, Google Cloud free trial, `europe-west1`, Debian 12, x86_64. Its first check passed: our Binance price URL answered HTTP 200 with both prices (2026-12-13).
+- **The maker node:** `nervos/fiber:0.10.1` in Docker with host networking, config `nodes/server-maker/config.yml` (`store_sync_writes` on, O6). Pubkey `0347e2fd…494f3a`. After start, `node_info` answered and it had 2 peers.
+  - **Problem on the way:** the first start set the RPC to `0.0.0.0:8227`, as Fiber's Docker page says, and the node restarted in a loop. v0.10.1 refuses a public RPC address without `rpc.biscuit_public_key`. Fixed with host networking and the RPC on `127.0.0.1` (D5).
+- **Funding:** 20,000 CKB from the Mac maker in one transaction, as 10 cells of 1,000 CKB and one of 10,000 (D26): `0xdce1052c…1413e`, block 23,378,752. 100 cWBTC from the cWBTC faucet: `0xc249922c…e759`. The Mac maker kept 79,955 CKB.
+- **The tunnel:** `oppalix`, with `cloudflared` 2026.12.0 as a system service. `oppalix-fiber.felabs.dev` → port 8228 and `oppalix-api.felabs.dev` → port 8300 (D21). A WebSocket request through it got HTTP 101 and then the node's own handshake. The names were first `fiber.` and `api.felabs.dev`; Felix had them renamed, since felabs.dev is a company domain.
+- **The swap service:** `node:24.10.0-slim` in Docker with host networking, running a git clone of this repository, with `ALLOWED_ORIGIN=https://oppalix.felabs.dev`. Through the tunnel it answered with the CORS headers for the site only (D33).
+- **The site:** Cloudflare Pages project `oppalix`, built from `main` (D33). Felix's first try made a Worker that served the source folder, so the page was blank; the Pages project works and the Worker was deleted. Pages also lost its GitHub connection once, which Felix fixed.
+- **Felix's full run in Chrome on https://oppalix.felabs.dev, 2026-12-14:** "it works". He then hit the 100 CKB swap limit (HTTP 400 on `POST /quotes`).
+- **The limit raised to 10,000 CKB** (D18, Felix: "10,000 CKB"), commit `28108b0`, live after Felix pulled and restarted the swap service. Checked against the live API: a 200 CKB buy and a 400-unit sell pass the size check (my test pubkey has no channels, so they got 409), and 10,000 CKB plus one shannon gets 400. The live site serves the new build.
+- **Not measured yet (D22):** swap time from the VM and data use.
+
 ## Broken
 
 - Why the browser's first opening at 20:12:15 (`0x84449473…`) stalled is only partly known. Its records (checked 2026-12-12): the browser's says "Funding transaction aborted", the maker's "Channel was abandoned" (our abandon at 20:36:51). So our app's abandon after a failed signature (it would read "Channel was abandoned" on the browser) and the 5-minute signing timeout ("External funding transaction submission timed out") are ruled out. In v0.10.1 a bare funding abort on the opening side comes only from the reconnect handler: when the two nodes reconnect while an opening is still being agreed, Fiber aborts it instead of resuming (`channel.rs`, `handle_reestablish_channel_message`, source). So the browser's link to the maker dropped and came back during that opening, most likely a page reload. The maker never closed its side, and why it didn't get or act on the browser's abort is unknown: both nodes' logs of it are gone. The normal order to compare a future stall against: "Trying to open a channel with external funding", the browser node's CKB lookups, JoyID signing, `submitSignedFundingTx`, then "is now ready".
@@ -406,22 +419,21 @@ After the step-6 fix, with `--bursts 50,125 --held 126`, then `--held 126` again
 | Payjoin privacy | Not mentioned in the Fiber or Nervos docs | Research item |
 | Free-option risk | The final-hop TLC expiry is at least about 160 minutes, and Fiber adds at least 4 h of privacy padding (source, not docs). The trader's 1 h invoice expiry doesn't stop a late settle (P0-4 probe). So a trader can delay settling by about 4 h with an honest node, and up to 6 h 40 min with a modified one | Short quote windows, spreads and per-trader limits (D4, D13) |
 | Offline trader mid-swap | Not in the docs. In v0.10.1's source, a payer force-closes the channel if the receiver hasn't released a held payment 160 min before its lock ends | A browser trader who closes the tab after the maker paid makes the maker force-close that trader's cWBTC channel about 4 h later. The browser's ordinary invoice (D3) settles the moment the cWBTC arrives, so the risky gap is from paying the CKB until the cWBTC arrives, 0.5 s in the P1-2 test. Still needs handling in the trader app (P1-3) |
-| Swap service limits (D18) | Not covered | Known debt: polling load per swap, no liquidity reserved per quote, no auth or rate limit (localhost only), the log only grows, one service process per node |
+| Swap service limits (D18) | Not covered | Known debt: polling load per swap, no liquidity reserved per quote, no auth or rate limit (now public through the tunnel since P1-7; CORS allows only our site, D33), the log only grows, one service process per node |
 | Price source | Not covered by the Fiber or Nervos docs | Binance's public market data (D17). If a fetch fails or the price is too old, the service stops quoting instead of guessing |
 | Cross-Chain Hub | Described as in the "prototype verification stage" | Later phase, Testnet only |
-| Browser access to the maker | Correction: the docs do cover this. Fiber's WSS guide, linked from Run a Node as "WSS Configuration", puts nginx with a certificate in front of the node. We missed it earlier | Our own `/wss/` endpoint through a Cloudflare tunnel on Felix's domain (D21), with the guide's nginx setup as the fallback. The tunnel isn't covered by the Fiber docs, so it must pass a browser-node test in P1-3 |
-| Hosting the maker | Not covered | Google Cloud free-trial VM in Europe, at $1 or less (D22). Before we rely on it: check our Binance price URL from the VM, swap time and data use (P1-7) |
-| Hold invoices in fiber-js | The JS SDK page describes `settleInvoice`, but the fiber-js API tables don't list it, and the docs warn the SDK's invoice type may require a preimage | Checked in P1-2: the typed API can't do hold invoices. The browser trader uses an ordinary invoice instead (D3), verified on Testnet |
+| Browser access to the maker | Correction: the docs do cover this. Fiber's WSS guide, linked from Run a Node as "WSS Configuration", puts nginx with a certificate in front of the node. We missed it earlier | Our own `/wss/` endpoint through a Cloudflare tunnel on Felix's domain (D21), with the guide's nginx setup as the fallback. The tunnel isn't covered by the Fiber docs, so it had to pass a browser-node test. Passed 2026-12-14: Felix's full run on https://oppalix.felabs.dev went through it |
+| Hosting the maker | Not covered | Google Cloud free-trial VM in Europe, at $1 or less (D22), deployed in P1-7. Binance answers from the VM. Swap time and data use are still to measure |
+| Fiber in Docker | The Docker page says to set the RPC to `0.0.0.0:8227`, and doesn't say that v0.10.1 then refuses to start without `rpc.biscuit_public_key` (the config reference and the source do) | Docker with host networking, so the RPC stays on `127.0.0.1` (D5) |
+| Hold invoices in fiber-js | The JS SDK page describes `settleInvoice`, but the fiber-js API tables don't list it, and the docs warn the SDK's invoice type may require a preimage | Checked in P1-2: the typed API can't do hold invoices. The browser trader uses an ordinary invoice instead (D3), verified on Testnet. An answer I received on 2026-12-14 confirms `settle_invoice` works through `invokeCommand` |
 
 ## Next
 
-P0 is done. P1-1 is done (2026-12-11): the web app uses Vite + React + TypeScript (D20); browser traders reach the maker through our own `/wss/` endpoint behind a Cloudflare tunnel (D21); and the maker will be hosted on a Google Cloud free-trial VM in Europe (D22). Felix enabled the trial the same day. No VM exists yet.
+P0, P1-1 and P1-2 are done. P1-3, the trader web app, works end to end: connect JoyID, open both channels, buy, sell back and withdraw. Its W4 follow-ups still wait for Felix's decision: the maker's 1-day funding timeout, the app starting a new opening over a half-finished one, and why one opening stalled in the browser.
 
-P1-2 is done (2026-12-11): the browser trader uses an ordinary invoice, and only the maker keeps a hold invoice (D3).
+P1-7 put the app live at https://oppalix.felabs.dev on 2026-12-14. Only D22's measurements remain: swap time and data use from the VM.
 
-P1-3, the trader web app, has started (2026-12-11). Felix approved the plan: Chromium only and buying cWBTC only (D23). Step S1 showed a trader must pay its own 185 CKB reserve to accept a cWBTC channel, so the browser node's own key pays it, topped up from the wallet (D24).
-
-W1, the `web/` scaffold, and W2, the browser Fiber node connecting to our maker, are done. W3, the JoyID wallet connection, is done too. **P1-3 W4**, the CKB channel with external funding, is done: Felix's 200 CKB channel was ready on Testnet at 20:40 UTC, after fixing stale JoyID contract cells, a missing rejected status, and a funding fee too low for JoyID's signature (D25). The maker's CKB is now split into several cells (D26). Before W5, W4's other gaps need a decision: the maker's 1-day funding timeout, the app starting a new opening over a half-finished one, and why one opening stalled in the browser. See [TASKS.md](TASKS.md).
+Still open, not started: auth and rate limits on the now-public API (D18, D33), and backups of the server maker's node data. The tasks after that are P1-5, real users, and P1-6, quest fields 10 and 14. See [TASKS.md](TASKS.md).
 
 ## Hackathon
 

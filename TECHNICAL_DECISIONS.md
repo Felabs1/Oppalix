@@ -43,7 +43,13 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
   - `scripts/install-fnn.sh` downloads the official release into `bin/`.
   - Each node's `config.yml` is committed, because it holds no secrets and every setting stays reviewable.
   - Keys, node databases, backups and binaries are git-ignored (`nodes/*/*` except `config.yml`, and `bin/`).
-- **Sources:** https://www.fiber.world/docs/quick-start/transfer-stablecoin, https://www.fiber.world/docs/quick-start/run-a-node/docker
+- **On the server (P1-7, 2026-12-13):** Docker, image `nervos/fiber:0.10.1`, with Docker's host networking.
+  - The config is `nodes/server-maker/config.yml`: the Mac maker's, with `store_sync_writes` on (O6), the announced address `/dns4/oppalix-fiber.felabs.dev/tcp/443/wss` (D21), and the RPC on `127.0.0.1:8227`.
+  - The container restarts unless stopped, reads the key password from an env file, keeps its data in `~/fiber-node`, and has log size limits.
+  - **Why host networking:** with Docker's own network, the RPC must listen on `0.0.0.0` to be reached from outside the container. Fiber v0.10.1 refuses to start with a public RPC address unless `rpc.biscuit_public_key` is set, and it counts `0.0.0.0` as public. Our first start did exactly that and restarted in a loop. With host networking, the RPC stays on `127.0.0.1`, as on the Mac, and the swap service on the same server reaches it there (D8).
+  - **Doc gap:** Fiber's Docker page says to set the RPC to `0.0.0.0:8227` and doesn't mention this rule. The config reference and the source (`is_public_addr` in `crates/fiber-lib/src/rpc/mod.rs`, v0.10.1) have it.
+  - Decided by Felix ("Host networking"), 2026-12-13.
+- **Sources:** https://www.fiber.world/docs/quick-start/transfer-stablecoin, https://www.fiber.world/docs/quick-start/run-a-node/docker, https://www.fiber.world/docs/operate/config-reference
 
 ### D6. cWBTC is the first token
 - **Why:** It's the Testnet token used in Fiber's own tutorials. It has a faucet, and the public Testnet nodes accept channels of 10 cWBTC.
@@ -263,10 +269,14 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
   - The Fiber docs don't cover Cloudflare. P1-3 must show one browser node connecting, opening a channel and completing a swap through the tunnel before we rely on it.
   - Cloudflare closes idle WebSockets and drops connections when it restarts its servers, so the trader app must reconnect. A short drop loses no funds, since held payments last hours, but it can stall a swap.
   - **Fallback:** the docs' nginx WSS setup, on the same server and domain.
+- **Deployed (P1-7, 2026-12-14):** the tunnel is named `oppalix`, and `cloudflared` 2026.12.0 runs as a system service on the VM.
+  - The names are `oppalix-fiber.felabs.dev` → `http://127.0.0.1:8228` and `oppalix-api.felabs.dev` → `http://127.0.0.1:8300`, not `fiber.<domain>` and `api.<domain>`. Felix, 2026-12-14: felabs.dev is a company domain, so each name carries the app's name.
+  - They stay one level deep (dashes, not `api.oppalix.felabs.dev`): Cloudflare's free Universal SSL certificate covers only the root domain and first-level subdomains.
+  - **The risk above is retired:** a WebSocket request to `wss://oppalix-fiber.felabs.dev` got HTTP 101 and then the node's own handshake, and Felix's full run on https://oppalix.felabs.dev opened channels and swapped through the tunnel.
 - **Sources:**
   - https://www.fiber.world/docs/build/sdk/wasm-node (`/wss/` on HTTPS pages, trusted certificate, `/ws/` for local development)
   - https://github.com/nervosnetwork/fiber/blob/v0.10.1/docs/fiber-node-wss.md, linked as "WSS Configuration" from https://www.fiber.world/docs/quick-start/run-a-node
-  - Cloudflare: https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/routing-to-tunnel/, https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel/, https://developers.cloudflare.com/network/websockets/, https://developers.cloudflare.com/fundamentals/reference/connection-limits/
+  - Cloudflare: https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/routing-to-tunnel/, https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel/, https://developers.cloudflare.com/network/websockets/, https://developers.cloudflare.com/fundamentals/reference/connection-limits/, https://developers.cloudflare.com/ssl/edge-certificates/universal-ssl/limitations/
 - **Decided:** 2026-12-11, by Felix, in P1-1.
 
 ### D22. Hosting: the maker on a Google Cloud free-trial VM in Europe, at $1 or less
@@ -283,10 +293,14 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
   - **Europe, not Google's always-free VM:** that VM is US-only, and forum reports say Binance answers some US and cloud addresses with HTTP 451. That would break our price source (D17).
   - **A fresh maker, not a copy of the Mac's:** two running copies of one node could publish an old channel state and lose funds.
 - **Checks on the VM, before we rely on it:**
-  1. One request to our Binance price URL. If it's refused, delete the VM and pick another region.
-  2. Swap time from that distance.
-  3. Data transfer used.
-- **Still to decide in P1-7:** Docker or the native binary on the VM (D5 currently says Docker).
+  1. One request to our Binance price URL. If it's refused, delete the VM and pick another region. **Passed 2026-12-13:** HTTP 200 with both prices from `europe-west1`.
+  2. Swap time from that distance. Not measured yet.
+  3. Data transfer used. Not measured yet.
+- **Deployed (P1-7, 2026-12-13 to 2026-12-14):**
+  - The VM is `oppalix-maker`: Debian 12, x86_64, `europe-west1`.
+  - Docker, not the native binary (D5). The maker and the swap service each run in a container with host networking. The swap service is the Node image `node:24.10.0-slim` running our code from a git clone, with no npm packages to install.
+  - The server maker was funded from the Mac maker, not the CKB faucet: 20,000 CKB in one transaction, already split into 10 cells of 1,000 CKB and one of 10,000 (D26). One signature did both, where the faucet would need a split afterwards. Its 100 cWBTC came from the cWBTC faucet.
+  - The web app is on Cloudflare Pages (D33).
 - **Ends:** the trial was enabled on 2026-12-11 and ends after 90 days. Google then shuts the VM down unless Felix upgrades.
 - **Sources:**
   - Google Cloud: https://docs.cloud.google.com/free/docs/free-cloud-features, https://cloud.google.com/signup-faqs
@@ -486,6 +500,22 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
 - **Trade-off:** the risk recorded in D24 stays. Anything that can read the browser's site data can copy the keys, and clearing that data loses them. The docs say an app that manages the CKB key "must also handle local encryption, backup, recovery, and fund security" (https://www.fiber.world/docs/build/sdk/wasm-node, Key Management).
 - **Decided:** 2026-12-12, by Felix ("Yes, undo it").
 
+### D33. The public site: Cloudflare Pages, settings built in, and the API open to that site only (P1-7)
+- **What:**
+  - **Hosting:** the web app is the Cloudflare Pages project `oppalix`, connected to the GitHub repository. Each push to `main` rebuilds it with `cd web && npm ci && npm run build`, output `web/dist`, `NODE_VERSION` 24.10.0. It's served at https://oppalix.felabs.dev.
+  - **Isolation headers:** `web/public/_headers` sends the same `Document-Isolation-Policy` and `Cross-Origin-Resource-Policy` headers the Vite dev server sends (D20, D23), because fiber-js needs a cross-origin isolated page.
+  - **Settings built in:** `web/.env.production` holds the server maker's pubkey and address and the API's address. Vite reads that file only for production builds and writes the `VITE_` values into the site's code, so `npm run dev` keeps the Mac's maker and the `/api` proxy. They're public values: Vite warns that `VITE_` settings must not hold secrets, and these don't.
+  - **CORS:** the swap service answers browsers from one origin only, set by `ALLOWED_ORIGIN=https://oppalix.felabs.dev`. It names that origin with `Vary: Origin`, answers the preflight a JSON POST needs with 204, and lets browsers cache it for 7,200 s, Chromium's cap. Unset, as on the Mac, no other site may call it.
+- **Why:** Pages is free and builds from git with no server of ours. One allowed origin keeps other sites from using our API from a visitor's browser. Building the settings in needs no config request at start-up.
+- **On the way:** Felix's first try created a Worker (`workers.dev`) that served the `web/` source folder, so the page was blank. A Pages project with the build settings above works, and the Worker was deleted.
+- **Still missing:** auth and rate limits on the API (D18 debt).
+- **Sources:**
+  - Cloudflare Pages: https://developers.cloudflare.com/pages/get-started/git-integration/, https://developers.cloudflare.com/pages/configuration/build-configuration/, https://developers.cloudflare.com/pages/configuration/monorepos/, https://developers.cloudflare.com/pages/configuration/headers/, https://developers.cloudflare.com/pages/configuration/custom-domains/
+  - Vite: https://vite.dev/guide/env-and-mode
+  - MDN: https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS, https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Access-Control-Max-Age
+  - fiber-js isolation: https://www.fiber.world/docs/build/sdk/wasm-node
+- **Decided:** 2026-12-14, by Felix, approving each change ("Yes, make it", "Yes, commit and push").
+
 ## Open decisions
 
 | # | Decision | Options | Notes |
@@ -495,5 +525,5 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
 | ~~O3~~ | ~~Swap service storage~~ | Decided: append-only log file (D16) | |
 | ~~O4~~ | ~~Price source for quotes~~ | Decided: Binance's public market data (D17) | |
 | ~~O5~~ | ~~How browser traders reach the maker~~ | Decided: our own `/wss/` endpoint behind a Cloudflare tunnel (D21), hosted on a Google Cloud free-trial VM (D22) | |
-| O6 | `store_sync_writes` on the maker node | On or off | On protects recent channel writes after a crash, but lowers throughput |
+| ~~O6~~ | ~~`store_sync_writes` on the maker node~~ | Decided 2026-12-13 by Felix, with the server config: on for the server maker, which holds traders' channel funds (`nodes/server-maker/config.yml`, D5). The Mac's development nodes keep it off | On protects recent channel writes after a crash, but lowers throughput |
 | ~~O7~~ | ~~Email sign-in (proposal)~~ | Removed for now by Felix, 2026-12-12: not part of the core flow (P1-4) | Research notes, if it comes back. Goal: easier onboarding for users without a wallet. Not covered by the Fiber or Nervos docs. Constraint: users must keep control of their keys, or Oppalix becomes custodial. The documented no-seed-phrase options are passkeys and passwords ([fiber-pay](https://www.fiber.world/docs/build/community-sdk/fiber-pay), community-maintained; v0.3.1 declares Fiber JS 0.9.x) |

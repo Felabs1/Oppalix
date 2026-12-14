@@ -120,9 +120,9 @@ Fiber's Cross-Chain Hub (CCH) plus an LND node. The docs describe CCH as a proto
 
 | From → To | Channel | Notes |
 |---|---|---|
-| Trader app → Swap service | JSON over HTTP on `127.0.0.1:8300` (D18) | Quotes, starting a swap, swap status. Localhost only for now. Deployed, it will be published at `https://api.<domain>` through the Cloudflare tunnel, which provides TLS (D21). Auth, rate limits and CORS still need adding before real users. |
+| Trader app → Swap service | JSON over HTTP on `127.0.0.1:8300` (D18) | Quotes, starting a swap, swap status. Deployed, it's published at `https://oppalix-api.felabs.dev` through the Cloudflare tunnel, which provides TLS (D21). CORS lets only `https://oppalix.felabs.dev` call it from a browser (D33). Auth and rate limits still need adding before real users. |
 | Swap service → Maker node | Fiber JSON-RPC on `127.0.0.1:8227` | Uses `node_info`, `new_invoice`, `send_payment`, `get_payment`, `get_invoice`, `parse_invoice`, `settle_invoice`, `cancel_invoice`, `list_channels`. Never expose this without auth: the docs warn that an open RPC lets callers control the node. Biscuit auth is required if it ever has to be exposed. |
-| Browser Fiber node ↔ Maker node | Fiber P2P over WebSocket | Browser nodes can only dial `/ws/` or `/wss/` peers, and must use `/wss/` on HTTPS pages. Deployed: `/dns4/fiber.<domain>/tcp/443/wss`, carried by the Cloudflare tunnel to the maker's port 8228 (D21). In development: `/ws/` on localhost. |
+| Browser Fiber node ↔ Maker node | Fiber P2P over WebSocket | Browser nodes can only dial `/ws/` or `/wss/` peers, and must use `/wss/` on HTTPS pages. Deployed: `/dns4/oppalix-fiber.felabs.dev/tcp/443/wss`, carried by the Cloudflare tunnel to the maker's port 8228 (D21). In development: `/ws/` on localhost. |
 | Wallet ↔ Browser Fiber node | External funding | `openChannelWithExternalFunding` returns an unsigned funding transaction. The wallet signs only its own inputs, then `submitSignedFundingTx` sends it back. The transaction structure must not be changed. |
 | Fiber nodes ↔ CKB | On-chain transactions | Channel open and close only |
 
@@ -236,25 +236,27 @@ What this means if a swap fails:
 - **cWBTC setup:** cWBTC must be listed in `ckb.udt_whitelist` on **both** nodes. It has 8 decimals, and RPC amounts are raw integer units (`1000000000` = 10 cWBTC).
 - **In-flight limit:** each channel accepts at most 125 in-flight payments by default (`max_tlc_number_in_flight`). This is set when the channel opens, and it caps how many swaps can run at once per channel.
 
-## Deployment (planned, P1-7)
+## Deployment (P1-7)
 
-Decided in P1-1 (D20, D21, D22). Nothing is deployed yet.
+Decided in P1-1 (D20, D21, D22), deployed 2026-12-13 to 2026-12-14 (D5, D33).
 
 | Where | What runs there | Reachable from the internet |
 |---|---|---|
 | Trader's browser | The web app, a fiber-js node, and a CCC wallet such as JoyID | — |
-| Free static hosting | The web app's files (D20) | Yes: the app's address |
-| Cloudflare, on Felix's domain | TLS, and the two published addresses | `fiber.<domain>` (WSS) and `api.<domain>` (HTTPS), both on port 443 |
-| Google Cloud free-trial VM, Europe (D22) | The maker `fnn`, the swap service, `cloudflared` | No inbound ports apart from SSH. Traffic only arrives through the tunnel, which `cloudflared` opens outbound |
+| Cloudflare Pages, project `oppalix` (D33) | The web app's built files, rebuilt from `main` on each push, with the isolation headers from `web/public/_headers` | https://oppalix.felabs.dev |
+| Cloudflare, tunnel `oppalix` (D21) | TLS, and the two published addresses | `oppalix-fiber.felabs.dev` (WSS) → the maker's port 8228, and `oppalix-api.felabs.dev` (HTTPS) → the swap service's port 8300, both on port 443 |
+| Google Cloud free-trial VM `oppalix-maker`, `europe-west1` (D22) | In Docker with host networking: the maker `fnn` (`nervos/fiber:0.10.1`, config `nodes/server-maker/config.yml`) and the swap service (`node:24.10.0-slim`, `ALLOWED_ORIGIN=https://oppalix.felabs.dev`). `cloudflared` as a system service | No inbound ports apart from SSH. Traffic only arrives through the tunnel, which `cloudflared` opens outbound |
 | Felix's Mac | The development maker and trader nodes | No |
 
-Never published: the maker's RPC (port 8227, D8), its key and password, and the swap log.
+Never published: the maker's RPC (`127.0.0.1:8227`, D8), its key and password, and the swap log (`~/Oppalix/data/swaps.log` on the VM).
+
+The site's build reads the server maker's pubkey and address and the API's address from `web/.env.production` (D33). `npm run dev` keeps the Mac's maker and the `/api` proxy.
 
 ## Open questions
 
 1. ~~**Browser access to the maker node.**~~ Decided: our own `/wss/` endpoint behind a Cloudflare tunnel (D21). Our `fnn` already listens for WebSocket on its P2P port (`/tcp/8228/ws`, from the startup log), so local development uses `/ws/`. Fiber's WSS guide (linked from Run a Node as "WSS Configuration") sets up `/wss/` with nginx; it's our fallback if the tunnel fails its P1-3 test.
 2. ~~**Hold invoices in fiber-js.**~~ Checked in P1-2. fiber-js 0.10.1's typed API can't make or settle a hold invoice: the type requires a preimage, and there's no `settleInvoice`. 0.11.0-rc2 is the same. Its WASM build does export `settle_invoice`, which its public `invokeCommand` could reach. We don't need that: the browser trader uses an ordinary invoice (D3).
-3. ~~**Swap service API format.**~~ Decided: JSON over HTTP on localhost (D18), with an append-only log file for storage (D16). For browsers it will be published at `api.<domain>` through the tunnel, which provides TLS (D21). Auth, rate limits and CORS are still to be added, in P1-3 and P1-7.
+3. ~~**Swap service API format.**~~ Decided: JSON over HTTP on localhost (D18), with an append-only log file for storage (D16). For browsers it's published at `oppalix-api.felabs.dev` through the tunnel, which provides TLS (D21). CORS was added in P1-7 (D33); auth and rate limits are still to be added.
 4. ~~**Email sign-in without custody.**~~ Removed for now by Felix, 2026-12-12: not part of the core flow (P1-4, O7).
 5. **Public or private trader channels.** We open channels with `public: true`, as the docs' walkthroughs do. That announces each channel to the Testnet network. For real users, a private channel would reveal less about the trader. The docs only describe private channels together with trampoline routing or the Hosted LSP, not direct payments between two peers. This needs testing before we rely on it. Browser traders' cWBTC channels will be private (D24). P1-3 S1 opened and closed a private channel but sent no payment over it, so W5 checks a payment.
 

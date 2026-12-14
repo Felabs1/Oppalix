@@ -51,13 +51,13 @@ In priority order. **P0** is needed for a working hackathon demo, **P1** complet
   - [x] the header's wallet button and menu (D29). Built 2026-12-12; Felix checked it in Chrome in a full run from a clean node, 2026-12-12
   - [x] withdrawing to the wallet: a cooperative close of both channels, then the node's own CKB and cWBTC (D30). Felix's withdrawal from Chrome completed on Testnet 2026-12-12, and "Your balances" shows the cWBTC it returned
   - ~~the keys: passphrase encryption, an encrypted backup and a restore~~ Dropped 2026-12-12 by Felix: it puts a screen in front of every trader (D32)
-  - one browser node connecting, opening a channel and completing a swap through the Cloudflare tunnel (D21)
-- [ ] **P1-7. Deploy the maker** (added 2026-12-11; comes after P1-3 and before P1-5). Set up as decided in D22:
-  - Felix creates the VM in Europe and the tunnel in Cloudflare.
-  - Check first: one request to our Binance price URL from the VM.
-  - Install, each step approved first: `fnn` v0.10.1 for Linux x86_64, a fresh maker key funded from the faucets, the swap service and `cloudflared`. Decide Docker or the native binary (D5).
-  - Put the web app on free static hosting.
-  - Measure swap time and data use from the VM.
+  - [x] one browser node connecting, opening a channel and completing a swap through the Cloudflare tunnel (D21). Felix's full run on https://oppalix.felabs.dev worked, 2026-12-14
+- [ ] **P1-7. Deploy the maker** (added 2026-12-11; comes after P1-3 and before P1-5). Set up as decided in D22. Deployed 2026-12-14; only the measurements remain:
+  - [x] Felix creates the VM in Europe and the tunnel in Cloudflare. VM `oppalix-maker` (europe-west1), 2026-12-13; tunnel `oppalix`, 2026-12-14
+  - [x] Check first: one request to our Binance price URL from the VM. HTTP 200 with both prices, 2026-12-13
+  - [x] Install, each step approved first: `fnn` v0.10.1 in Docker with host networking (D5), a fresh maker key funded from the Mac maker and the cWBTC faucet, the swap service in Docker, and `cloudflared` as a service
+  - [x] Put the web app on free static hosting: Cloudflare Pages at https://oppalix.felabs.dev (D33)
+  - [ ] Measure swap time and data use from the VM (D22)
 - ~~**P1-4. Email sign-in (proposal):** research how users can sign in with an email address while keeping control of their keys, then decide O7 in [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md) and build it.~~ Removed for now by Felix, 2026-12-12: not part of the core flow.
 - [ ] **P1-5. Test with real users** from the Nervos community and collect feedback.
 - [ ] **P1-6. Finish quest fields 10 and 14** with real results, and submit by 2026-12-17 (deadline 2026-12-19).
