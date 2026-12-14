@@ -40,7 +40,8 @@ In priority order. **P0** is needed for a working hackathon demo, **P1** complet
   - [x] W3: wallet connection through CCC, JoyID only, Testnet only
   - [x] W4: the CKB channel with external funding, funded and signed by JoyID (D25). Ready on Testnet 2026-12-11
   - [x] W4 follow-up: split the maker's CKB into several cells (D26). Done 2026-12-11
-  - W4 follow-ups, waiting for Felix's decision: shorten the maker's funding timeout; have the app cancel a half-finished opening before starting another; find why the 20:12 opening stalled in the browser
+  - [ ] W4 follow-up: shorten the server maker's funding timeout to 30 minutes (D36). In the config 2026-12-14; live once Felix restarts the server maker
+  - W4 follow-ups, waiting for Felix's decision: have the app cancel a half-finished opening before starting another (now: a cancel button for an opening left unsigned after a reload); find why the 20:12 opening stalled in the browser
   - [x] W5: the wallet tops up the browser node for the cWBTC reserve, 260 CKB. Done 2026-12-11
   - [x] W6: the maker opens a capped, private cWBTC channel (0.001 cWBTC) only after the trader's CKB channel is ready. Ready on Testnet 2026-12-11
   - [x] the maker's pubkey built into the app, so the app checks it is talking to our maker: the peer check (W2) and the quote check. Done 2026-12-11

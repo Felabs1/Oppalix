@@ -554,6 +554,17 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
 - **Sources:** Modern Web Guidance's `viewport-aware-dropdowns`, `responsive-table`, `fluid-scaling`, `scroll-position-aware-elements` and `scrollytelling` guides (`npx modern-web-guidance retrieve`), read 2026-12-14.
 - **Decided:** 2026-12-14, by Felix ("check every other component and make sure it looks good on mobile phone including the wallet dropdown"; "Yes, hide it" for the "Buy or sell" button).
 
+### D36. The server maker drops an unfinished channel opening after 30 minutes (P1-3 W4 follow-up)
+- **What:** `funding_timeout_seconds: 1800` in `nodes/server-maker/config.yml`. Fiber's default is 86,400 s, one day (config reference, `fiber.funding_timeout_seconds`).
+- **Why:**
+  - While a trader's channel opening is unfinished, the maker keeps the plain CKB cell it set aside for it, and Fiber's picker skips held cells (D26). The server maker has ten 1,000 CKB cells, so ten openings left unfinished (JoyID closed, the page reloaded, the connection lost) would stop every new trader from opening a channel for a day. One stuck opening already blocked a second on 2026-12-11 (W4).
+  - A trader has 5 minutes to sign in JoyID (`external_funding_timeout_seconds`, default 300 s, which the app keeps). 30 minutes is six times that.
+- **Why it's safe:** the docs only say what the timer does on the node that opened the channel: it stops once the signed transaction is submitted (External Funding). For the maker's side, Fiber v0.10.1's source: `can_abort_funding_on_timeout` lets the timer cancel an opening only in `NegotiatingFunding`, `CollaboratingFundingTx` or `SigningCommitment`, or in `AwaitingTxSignatures` before the maker has sent its own funding signatures. After that the funding transaction could reach the chain, and the timer is off. So it can't cancel a channel that's being funded, and ready channels aren't affected.
+- **Not changed:** the Mac's development maker (`nodes/maker/config.yml`) keeps the default.
+- **Checked so far:** fnn v0.10.1's `--help` lists the setting (`--fiber-funding-timeout-seconds`, env `FIBER_FUNDING_TIMEOUT_SECONDS`), and the edited file parses with 1800 under `fiber`. It takes effect when the server maker restarts, which Felix runs.
+- **Sources:** https://www.fiber.world/docs/operate/config-reference (Channel), https://www.fiber.world/docs/build/sdk/wasm-node (External Funding); Fiber v0.10.1 source, `crates/fiber-lib/src/fiber/channel.rs` (`can_abort_funding_on_timeout`, `has_funding_timeout_elapsed`).
+- **Decided:** 2026-12-14, by Felix ("okay work on it").
+
 ## Open decisions
 
 | # | Decision | Options | Notes |

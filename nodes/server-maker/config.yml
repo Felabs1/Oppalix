@@ -14,6 +14,11 @@ fiber:
   # A node that holds others' funds should turn it on.
   # Oppalix server: on, because this maker holds traders' channel funds (O6).
   store_sync_writes: true
+  # How long the maker keeps a channel opening that a trader never finished, with the CKB cell it set
+  # aside for it (D26). Fiber's default is 1 day (config reference), and a trader has 5 minutes to sign.
+  # Oppalix server: 30 minutes (D36). The timer only cancels an opening before the maker has signed its
+  # part (Fiber v0.10.1 source, can_abort_funding_on_timeout in channel.rs), so it can't cancel a funded one.
+  funding_timeout_seconds: 1800
   bootnode_addrs:
     - "/ip4/54.179.226.154/tcp/8228/p2p/Qmes1EBD4yNo9Ywkfe6eRw9tG1nVNGLDmMud1xJMsoYFKy"
     - "/ip4/16.163.7.105/tcp/8228/p2p/QmdyQWjPtbK4NWWsvy8s69NGJaQULwgeQDT5ZpNDrTNaeV"
