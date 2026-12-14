@@ -183,7 +183,7 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
   | Quote expiry | 30 s |
   | Window for the trader to pay | 60 s from the start of the swap |
   | Price refresh / maximum price age | 10 s / 30 s |
-  | Swap size | 1 to 100 CKB |
+  | Swap size | 1 to 10,000 CKB (raised from 100 CKB by Felix on 2026-12-14, P1-7; the channels still limit each swap) |
   | Polling interval / retry after an error | 250 ms / 5 s |
   | Request timeout / body limit | 30 s / 16 KiB |
 
@@ -393,7 +393,7 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
     - The maker's hold invoice (step 4) is for cWBTC: it carries cWBTC's type script, and its amount is in cWBTC units.
     - The trader pays the cWBTC over its cWBTC channel (step 5), and the maker pays the CKB over the CKB channel (step 6).
     - The lock times (D13), the invoice checks and the recovery rules don't change. `swap/units/legs.ts` says which coin each leg moves, and both the maker and the browser use it.
-  - **Price:** the trader sells an exact number of cWBTC units. It gets their CKB value at Binance's price less the 1% spread, rounded down to the shannon, so the rounding costs it less than one shannon. The same 1 to 100 CKB limits as a buy apply.
+  - **Price:** the trader sells an exact number of cWBTC units. It gets their CKB value at Binance's price less the 1% spread, rounded down to the shannon, so the rounding costs it less than one shannon. The same swap-size limits as a buy apply (D18: 1 to 10,000 CKB since 2026-12-14).
   - **Limit:** the maker pays out from its own side of the trader's CKB channel, which holds the CKB that trader has paid it by buying. If that can't cover a sale, the quote is refused with the amount the maker holds. On 2026-12-12 the maker held 68.68322191 CKB on its side of Felix's channel, and Felix held 192 cWBTC units.
   - **The API:** `POST /quotes` takes `{ traderPubkey, side: "sell", cwbtcAmount }`. A request without `side` is still a buy, so older clients work.
   - **The log:** quote lines now record their side. Lines written before this replay as buys, since every swap then was one.
@@ -409,7 +409,7 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
   - On the maker's node, its invoice is a token invoice for 30 units, now `Paid`, and its CKB payout `Success` with no fee.
   - The trader's channels moved by exactly +10.62630912 CKB and −30 units.
   - A 10 CKB buy run afterwards also completed, with exact balances.
-  - Refused with HTTP 400: 1 unit (under 1 CKB), 400 units (over 100 CKB), a missing amount, and an unknown side.
+  - Refused with HTTP 400: 1 unit (under 1 CKB), 400 units (over the 100 CKB limit of the time), a missing amount, and an unknown side.
   - Felix's sell from Chrome, 00:03:57 UTC: 200 cWBTC units for 70.85718781 CKB, `completed` 0.81 s after it started (hash `0x44c2b688…f719f`). On the maker's node, its cWBTC invoice for 200 units is `Paid` and its CKB payout `Success`, with no fee. His channels moved by exactly the quoted amounts: cWBTC 192 + 27 (a buy at 00:01) − 200 = 19 units; the maker's CKB side 68.68322191 + 9.74693442 − 70.85718781 = 7.57296852 CKB; no pending TLCs.
 - **Risks:**
   - The maker now also holds cWBTC that traders sell back, so it carries the price risk both ways, as any market maker does.

@@ -272,7 +272,7 @@ After the step-6 fix, with `--bursts 50,125 --held 126`, then `--held 126` again
 
 - **What changed:**
   - The page now has the design's two columns: the market on the left, the Buy card on the right, and stacked on a phone. It comes in light and dark, with Inter and Space Grotesk.
-  - The Buy card quotes live as you type. Its 25/50/75/Max buttons are shares of the CKB you can spend in your channel, capped at the 100 CKB quote limit.
+  - The Buy card quotes live as you type. Its 25/50/75/Max buttons are shares of the CKB you can spend in your channel, capped at the quote limit (100 CKB then; 10,000 CKB since 2026-12-14, D18).
   - Until setup is done, the setup steps take the Buy card's place.
   - "Your channels" replaces the design's exchange comparison, and "Your balances" its portfolio card.
   - The parts of the design with no real data behind them are left out; D27 lists them.

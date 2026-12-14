@@ -14,7 +14,7 @@ export type Prices = { btcUsdt: bigint; ckbUsdt: bigint };
 export const SPREAD_BPS = 100n; // the maker's margin: 100 basis points = 1%
 export const QUOTE_TTL_MS = 30_000; // the trader must start the swap within this
 export const MIN_SWAP_CKB = 1n * UNIT;
-export const MAX_SWAP_CKB = 100n * UNIT;
+export const MAX_SWAP_CKB = 10_000n * UNIT; // raised from 100 CKB by Felix, 2026-12-14 (P1-7)
 
 export type Quote = {
   quoteId: string;
@@ -57,8 +57,8 @@ export function priceBuy(
 /**
  * Prices a sale of exactly `cwbtcAmount` cWBTC units. The trader receives the
  * CKB they're worth less the spread, rounded down to the shannon, so the
- * rounding costs the trader less than one shannon. The CKB must be 1 to 100 CKB,
- * the same limits as a buy.
+ * rounding costs the trader less than one shannon. The CKB must be within the
+ * same MIN_SWAP_CKB to MAX_SWAP_CKB limits as a buy.
  */
 export function priceSell(
   prices: Prices,

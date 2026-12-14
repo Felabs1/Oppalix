@@ -34,7 +34,7 @@ export function TradeCard() {
   const mine = { CKB: BigInt(read?.ckb?.local_balance ?? 0), cWBTC: BigInt(read?.cwbtc?.local_balance ?? 0) };
   const makerCkb = BigInt(read?.ckb?.remote_balance ?? 0);
   const { traderPays: pays, traderGets: gets } = legs(side);
-  // A buy spends at most the 100 CKB quote limit, in whole cents; a sell offers whole cWBTC units.
+  // A buy spends at most the quote limit (MAX_SWAP_CKB), in whole cents; a sell offers whole cWBTC units.
   const most = side === "buy" && mine.CKB > MAX_SWAP_CKB ? MAX_SWAP_CKB : mine[pays];
   const shareOf = (pct: number) => {
     const share = (most * BigInt(pct)) / 100n;

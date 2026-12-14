@@ -37,9 +37,10 @@ test("10 CKB buys whole cWBTC units, less the 1% spread, and costs no more than 
   assert.ok(((ckbAmount - 1n) * prices.ckbUsdt * (10_000n - SPREAD_BPS)) / (prices.btcUsdt * 10_000n) < cwbtcAmount);
 });
 
-test("amounts outside 1 to 100 CKB, or too small for one unit, are refused", () => {
-  assert.match(priceBuy(prices, MAX_SWAP_CKB + 1n).problems.join(), /between 1 and 100 CKB/);
-  assert.match(priceBuy(prices, UNIT - 1n).problems.join(), /between 1 and 100 CKB/);
+test("amounts outside 1 to 10,000 CKB, or too small for one unit, are refused", () => {
+  assert.match(priceBuy(prices, MAX_SWAP_CKB + 1n).problems.join(), /between 1 and 10000 CKB/);
+  assert.match(priceBuy(prices, UNIT - 1n).problems.join(), /between 1 and 10000 CKB/);
+  assert.deepEqual(priceBuy(prices, MAX_SWAP_CKB).problems, []);
   const tinyBtc = { btcUsdt: 1_000_000n * UNIT, ckbUsdt: prices.ckbUsdt }; // BTC at $1,000,000
   assert.match(priceBuy(tinyBtc, UNIT).problems.join(), /too small to buy any cWBTC/);
 });
@@ -80,9 +81,10 @@ test("a buy then a sell of the same units loses about the two spreads, never gai
   assert.ok(sold.ckbAmount * 10_000n >= bought.ckbAmount * (10_000n - 2n * SPREAD_BPS - 1n));
 });
 
-test("sales worth under 1 CKB or over 100 CKB, or of no units, are refused", () => {
+test("sales worth under 1 CKB or over 10,000 CKB, or of no units, are refused", () => {
   assert.match(priceSell(prices, 0n).problems.join(), /at least one cWBTC unit/);
-  assert.match(priceSell(prices, 3n).problems.join(), /between 1 and 100 CKB/); // about 0.92 CKB
-  assert.match(priceSell(prices, 400n).problems.join(), /between 1 and 100 CKB/); // about 122 CKB
+  assert.match(priceSell(prices, 3n).problems.join(), /between 1 and 10000 CKB/); // about 0.92 CKB
+  assert.match(priceSell(prices, 33_000n).problems.join(), /between 1 and 10000 CKB/); // about 10,117 CKB
   assert.deepEqual(priceSell(prices, 4n).problems, []); // about 1.23 CKB
+  assert.deepEqual(priceSell(prices, 400n).problems, []); // about 122 CKB, over the old 100 CKB limit
 });
