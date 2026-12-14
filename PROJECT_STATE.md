@@ -452,11 +452,13 @@ Left to Felix: the maker's status showing as a bare dot on a phone. Not checked 
 
 ## Next
 
-P0, P1-1 and P1-2 are done. P1-3, the trader web app, works end to end: connect JoyID, open both channels, buy, sell back and withdraw. Its W4 follow-ups: the server maker's funding timeout is 30 minutes, live since 2026-12-14 (D36); a cancel button for an opening left unsigned after a reload, and why one opening stalled in the browser, still wait for Felix's decision.
+P0, P1-1 and P1-2 are done. P1-3, the trader web app, works end to end: connect JoyID, open both channels, buy, sell back and withdraw. It's done (2026-12-14). Of its W4 follow-ups, the server maker's funding timeout is 30 minutes, live since 2026-12-14 (D36). Felix skipped the other two: a cancel button for an opening left unsigned after a reload, and finding why one opening stalled in the browser. Both stay as known gaps.
 
 P1-7 is done: the app went live at https://oppalix.felabs.dev on 2026-12-14, and the VM's swap time and data use are measured (D22).
 
-Still open, not started: auth and rate limits on the now-public API (D18, D33), and backups of the server maker's node data. The tasks after that are P1-5, real users, and P1-6, quest fields 10 and 14. See [TASKS.md](TASKS.md).
+Left for later by Felix (2026-12-14), as it isn't on the checklist: auth and rate limits on the now-public API (D18, D33). Also not started: backups of the server maker's node data.
+
+P1-5, real users, runs in the background: the tester invite is drafted for Felix to post on Nervos Talk, and Felix is inviting a Fiber DevRel on Telegram. Work doesn't wait for testers (Felix, 2026-12-15). P2-1, the Lightning leg, was checked on 2026-12-15 and is roadmap only (D37): Testnet has no public Cross-Chain Hub, so it would mean running our own Lightning node. Next: the research items P2-2 to P2-4, then P1-6, quest fields 10 and 14, by 2026-12-17. See [TASKS.md](TASKS.md).
 
 ## Hackathon
 

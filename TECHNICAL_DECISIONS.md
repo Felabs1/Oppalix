@@ -565,6 +565,24 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
 - **Sources:** https://www.fiber.world/docs/operate/config-reference (Channel), https://www.fiber.world/docs/build/sdk/wasm-node (External Funding); Fiber v0.10.1 source, `crates/fiber-lib/src/fiber/channel.rs` (`can_abort_funding_on_timeout`, `has_funding_timeout_elapsed`).
 - **Decided:** 2026-12-14, by Felix ("okay work on it").
 
+### D37. The Lightning leg stays on the roadmap (P2-1)
+- **What:** nothing is built for P2-1 before the hackathon. Quest field 14 describes how Oppalix would use a Cross-Chain Hub (CCH).
+- **What the check found** (2026-12-15, from the docs and source; nothing installed):
+  - The hub swaps wrapped BTC on CKB for BTC on Lightning, in both directions, and is built into `fnn` (turned on with `cch` in `services`). cWBTC fits: the hub needs a wrapped BTC token with 8 decimals.
+  - There's no public hub on Testnet, so we'd run our own: an LND node on the VM, with its own wallet and seed, test Bitcoin from a faucet and a Lightning channel to another node.
+  - Fiber Testnet accepts only Bitcoin testnet Lightning invoices (`lntb…`), not signet (`cch/actor.rs`, v0.10.1, lines 969–978). LND's sample config warns that few nodes serve its light client (neutrino) on testnet.
+  - Few testers have a testnet Lightning wallet, so a demo would need a second Lightning node of ours as the "user".
+  - The docs call the hub a prototype ("Future Prospects").
+  - About 3 days, with steps that depend on outside services (faucets, sync peers, a Lightning peer).
+- **Why roadmap only:** it means building and running infrastructure, and Oppalix is the app. Felix: "this was not an infrastructure hackathon".
+- **How Oppalix would use a hub:**
+  - **Send to Lightning:** the trader pastes a Lightning invoice. The hub's `send_btc` answers with a cWBTC invoice for the amount plus its fee, under the same payment hash. The trader's browser node pays it through the cWBTC channel it already has, and the hub pays the Lightning invoice. Either both settle or neither does.
+  - **Receive from Lightning:** the browser node makes a cWBTC invoice with a sha256 hash. The hub's `receive_btc` answers with a Lightning invoice that anyone can pay from a Lightning wallet, and the cWBTC arrives in the trader's channel.
+  - The hub can be our maker itself, or one run by someone else that our maker has a channel to.
+  - Oppalix's swaps already hash their secret with sha256 (`swap/protocol/secret.ts`), the hash the hub requires for LND.
+- **Sources:** https://www.fiber.world/docs/res/cross-chain-htlc, https://www.fiber.world/docs/api-reference/cross-chain/cch, https://www.fiber.world/docs/quick-start/network-resources, https://www.fiber.world/docs/res/high-level (Future Prospects), https://www.fiber.world/docs/operate/config-reference (`cch`); Fiber v0.10.1 source `crates/fiber-lib/src/cch/actor.rs` and `config.rs`; LND's `sample-lnd.conf` (main branch) and release v0.21.8-beta. Not read: LND's own documentation site.
+- **Decided:** 2026-12-15, by Felix ("Yes, roadmap only").
+
 ## Open decisions
 
 | # | Decision | Options | Notes |

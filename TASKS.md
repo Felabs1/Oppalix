@@ -33,7 +33,7 @@ In priority order. **P0** is needed for a working hackathon demo, **P1** complet
   Done 2026-12-11: Vite + React + TypeScript (D20); our own `/wss/` endpoint behind a Cloudflare tunnel (D21); hosting on a Google Cloud free-trial VM in Europe, at $1 or less (D22).
 - [x] **P1-2. Check hold invoices in fiber-js v0.10.1:** creating with a payment hash only, and `settleInvoice`.
   Done 2026-12-11: fiber-js's typed API supports neither. The browser trader uses an ordinary invoice created with `P`, and only the maker keeps a hold invoice (D3). One swap verified on Testnet; see PROJECT_STATE.
-- [ ] **P1-3. Trader web app** (Chromium only: D23; buying, and selling back since D28):
+- [x] **P1-3. Trader web app** (Chromium only: D23; buying, and selling back since D28). Done 2026-12-14:
   - [x] S1: can a trader accept a cWBTC channel without CKB of its own? No, so the browser node's own key pays the 185 CKB reserve (D24). See PROJECT_STATE
   - [x] W1: the `web/` scaffold, isolated in Chrome through Document-Isolation-Policy
   - [x] W2: browser Fiber node with fiber-js, its node key and CKB key stored and reused (D24), connected to our maker over `/ws/`
@@ -41,7 +41,7 @@ In priority order. **P0** is needed for a working hackathon demo, **P1** complet
   - [x] W4: the CKB channel with external funding, funded and signed by JoyID (D25). Ready on Testnet 2026-12-11
   - [x] W4 follow-up: split the maker's CKB into several cells (D26). Done 2026-12-11
   - [x] W4 follow-up: shorten the server maker's funding timeout to 30 minutes (D36). Live on the server maker 2026-12-14
-  - W4 follow-ups, waiting for Felix's decision: have the app cancel a half-finished opening before starting another (now: a cancel button for an opening left unsigned after a reload); find why the 20:12 opening stalled in the browser
+  - ~~W4 follow-ups: a cancel button for an opening left unsigned after a reload; find why the 20:12 opening stalled in the browser~~ Skipped 2026-12-14 by Felix ("Skip both, go to P1-5"). Known gaps: after a reload during signing, the page shows "Opening" for 5 minutes until Fiber drops the request; the 20:12 stall's cause is only partly known, and D36 now frees what such a stall holds
   - [x] W5: the wallet tops up the browser node for the cWBTC reserve, 260 CKB. Done 2026-12-11
   - [x] W6: the maker opens a capped, private cWBTC channel (0.001 cWBTC) only after the trader's CKB channel is ready. Ready on Testnet 2026-12-11
   - [x] the maker's pubkey built into the app, so the app checks it is talking to our maker: the peer check (W2) and the quote check. Done 2026-12-11
@@ -65,7 +65,7 @@ In priority order. **P0** is needed for a working hackathon demo, **P1** complet
 
 ## P2: after the core works
 
-- [ ] **P2-1. Lightning leg:** Fiber Cross-Chain Hub plus an LND node, on Testnet.
+- ~~**P2-1. Lightning leg:** Fiber Cross-Chain Hub plus an LND node, on Testnet.~~ Roadmap only, by Felix 2026-12-15: it needs our own Lightning node and hub, and "this was not an infrastructure hackathon". How Oppalix would use a hub is in D37, for quest field 14.
 - [ ] **P2-2. Research Payjoin-style privacy** against front-running. It isn't in the docs.
 - [ ] **P2-3. Research order matching** between many traders.
 - [ ] **P2-4. Research a BTC path that doesn't use wrapped assets.**
