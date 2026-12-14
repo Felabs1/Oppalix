@@ -404,7 +404,9 @@ After the step-6 fix, with `--bursts 50,125 --held 126`, then `--held 126` again
 - **The site:** Cloudflare Pages project `oppalix`, built from `main` (D33). Felix's first try made a Worker that served the source folder, so the page was blank; the Pages project works and the Worker was deleted. Pages also lost its GitHub connection once, which Felix fixed.
 - **Felix's full run in Chrome on https://oppalix.felabs.dev, 2026-12-14:** "it works". He then hit the 100 CKB swap limit (HTTP 400 on `POST /quotes`).
 - **The limit raised to 10,000 CKB** (D18, Felix: "10,000 CKB"), commit `28108b0`, live after Felix pulled and restarted the swap service. Checked against the live API: a 200 CKB buy and a 400-unit sell pass the size check (my test pubkey has no channels, so they got 409), and 10,000 CKB plus one shannon gets 400. The live site serves the new build.
-- **Not measured yet (D22):** swap time from the VM and data use.
+- **Measured from the VM (D22), 2026-12-14:**
+  - **Swap time:** about 2.1 s through the tunnel, against 0.8 to 1.1 s on the Mac. Five swaps in the service's log took 2.10, 2.12, 2.11, 2.11 and 2.63 s.
+  - **Data use:** about 30 MB an hour (0.7 GB a day), two-thirds outgoing, from the VM's network counter. A window with one swap, 9 minutes of an open trading page and about 17 quotes ran at the same rate as a window with nothing in the log, so a swap's own traffic is too small to see. The trial credit pays for it.
 
 ## Broken
 
@@ -423,7 +425,7 @@ After the step-6 fix, with `--bursts 50,125 --held 126`, then `--held 126` again
 | Price source | Not covered by the Fiber or Nervos docs | Binance's public market data (D17). If a fetch fails or the price is too old, the service stops quoting instead of guessing |
 | Cross-Chain Hub | Described as in the "prototype verification stage" | Later phase, Testnet only |
 | Browser access to the maker | Correction: the docs do cover this. Fiber's WSS guide, linked from Run a Node as "WSS Configuration", puts nginx with a certificate in front of the node. We missed it earlier | Our own `/wss/` endpoint through a Cloudflare tunnel on Felix's domain (D21), with the guide's nginx setup as the fallback. The tunnel isn't covered by the Fiber docs, so it had to pass a browser-node test. Passed 2026-12-14: Felix's full run on https://oppalix.felabs.dev went through it |
-| Hosting the maker | Not covered | Google Cloud free-trial VM in Europe, at $1 or less (D22), deployed in P1-7. Binance answers from the VM. Swap time and data use are still to measure |
+| Hosting the maker | Not covered | Google Cloud free-trial VM in Europe, at $1 or less (D22), deployed in P1-7. Binance answers from the VM. A swap takes about 2.1 s through the tunnel, and the VM uses about 30 MB an hour whether or not anyone trades |
 | Fiber in Docker | The Docker page says to set the RPC to `0.0.0.0:8227`, and doesn't say that v0.10.1 then refuses to start without `rpc.biscuit_public_key` (the config reference and the source do) | Docker with host networking, so the RPC stays on `127.0.0.1` (D5) |
 | Hold invoices in fiber-js | The JS SDK page describes `settleInvoice`, but the fiber-js API tables don't list it, and the docs warn the SDK's invoice type may require a preimage | Checked in P1-2: the typed API can't do hold invoices. The browser trader uses an ordinary invoice instead (D3), verified on Testnet. An answer I received on 2026-12-14 confirms `settle_invoice` works through `invokeCommand` |
 
@@ -431,7 +433,7 @@ After the step-6 fix, with `--bursts 50,125 --held 126`, then `--held 126` again
 
 P0, P1-1 and P1-2 are done. P1-3, the trader web app, works end to end: connect JoyID, open both channels, buy, sell back and withdraw. Its W4 follow-ups still wait for Felix's decision: the maker's 1-day funding timeout, the app starting a new opening over a half-finished one, and why one opening stalled in the browser.
 
-P1-7 put the app live at https://oppalix.felabs.dev on 2026-12-14. Only D22's measurements remain: swap time and data use from the VM.
+P1-7 is done: the app went live at https://oppalix.felabs.dev on 2026-12-14, and the VM's swap time and data use are measured (D22).
 
 Still open, not started: auth and rate limits on the now-public API (D18, D33), and backups of the server maker's node data. The tasks after that are P1-5, real users, and P1-6, quest fields 10 and 14. See [TASKS.md](TASKS.md).
 

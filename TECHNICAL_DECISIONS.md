@@ -294,8 +294,8 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
   - **A fresh maker, not a copy of the Mac's:** two running copies of one node could publish an old channel state and lose funds.
 - **Checks on the VM, before we rely on it:**
   1. One request to our Binance price URL. If it's refused, delete the VM and pick another region. **Passed 2026-12-13:** HTTP 200 with both prices from `europe-west1`.
-  2. Swap time from that distance. Not measured yet.
-  3. Data transfer used. Not measured yet.
+  2. Swap time from that distance. **Measured 2026-12-14:** about 2.1 s per swap through the tunnel, against 0.8 to 1.1 s on the Mac (P0-7). Five browser swaps, from the service's log (`swap_started` to `finished`): 2.10, 2.12, 2.11, 2.11 and 2.63 s. In each, about 0.8 s passed before the trader's payment arrived (1.3 s in the slowest) and 1.32 s from paying out to settling.
+  3. Data transfer used. **Measured 2026-12-14** from the VM's network counter (`/proc/net/dev`): about 30 MB an hour, two-thirds of it outgoing. That is about 0.7 GB a day, or 21 GB in 30 days. Trading doesn't change it: a 2-minute window with nothing in the log ran at 29.8 MB an hour, and a 35-minute window with 9 minutes of a trader's open page, about 17 quotes and one swap at 29.6 MB an hour. So a swap's own traffic is too small to see against the background, which we haven't broken down. The trial credit pays for it.
 - **Deployed (P1-7, 2026-12-13 to 2026-12-14):**
   - The VM is `oppalix-maker`: Debian 12, x86_64, `europe-west1`.
   - Docker, not the native binary (D5). The maker and the swap service each run in a container with host networking. The swap service is the Node image `node:24.10.0-slim` running our code from a git clone, with no npm packages to install.
