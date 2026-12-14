@@ -45,6 +45,32 @@
   display: none;
 }
 
+/* While any of the trade card is on screen the button would only cover it, so it hides (Felix,
+   2026-12-14; D35). A scroll-driven animation on the card's view timeline does it, as in Modern Web
+   Guidance's scrollytelling guide; timeline-scope lets the button, outside the card, use that timeline.
+   It hides at once, with no movement. Where scroll-driven animations aren't supported, the button stays. */
+@supports ((animation-timeline: scroll()) and (animation-range: 0% 100%)) {
+  .page {
+    timeline-scope: --trade-card;
+  }
+
+  /* Separate properties, not the animation shorthand: CSS modules would read "auto" there as a name. */
+  .jump {
+    animation-name: hide-jump;
+    animation-timing-function: linear;
+    animation-timeline: --trade-card;
+    animation-range: cover 0% cover 100%;
+  }
+}
+
+@keyframes hide-jump {
+  from,
+  to {
+    visibility: hidden;
+    opacity: 0;
+  }
+}
+
 @media (width < 1024px) {
   .page {
     padding: 20px 20px 96px;

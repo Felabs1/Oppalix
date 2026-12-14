@@ -1,8 +1,10 @@
-/* The trade card, sized from the design's Trade board. */
+/* The trade card, sized from the design's Trade board. Its view timeline tells the phone's "Buy or sell"
+   button when the card is on screen (page/page.module.css). */
 .card {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  view-timeline: --trade-card block;
 }
 
 /* Buy and Sell, as the design's tabs: the chosen one underlined, the other muted. */

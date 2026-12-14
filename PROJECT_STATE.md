@@ -419,9 +419,10 @@ After the step-6 fix, with `--bursts 50,125 --held 126`, then `--held 126` again
 - the trade card cutting off small cWBTC amounts (on a laptop too);
 - the chart's times wrapping;
 - the "Buy or sell" button showing during a withdrawal;
-- the profile page's Copy button wrapping onto its own line.
+- the profile page's Copy button wrapping onto its own line;
+- the floating "Buy or sell" button covering the bottom of the trade card: it now hides while the card is on screen (Felix's choice).
 
-Two choices are left to Felix: the floating "Buy or sell" button covering the bottom of the trade card, and the maker's status showing as a bare dot on a phone. Not checked on a real phone.
+Left to Felix: the maker's status showing as a bare dot on a phone. Not checked on a real phone.
 
 ## Broken
 
