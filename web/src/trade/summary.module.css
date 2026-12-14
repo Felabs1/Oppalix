@@ -1,4 +1,4 @@
-/* The box under the Buy button: the quote's terms, or the swap's steps. */
+/* The box under the Buy button: the quote's terms. */
 .summary {
   display: flex;
   flex-direction: column;
@@ -36,18 +36,3 @@
   color: var(--ink);
 }
 
-.progress {
-  display: grid;
-  gap: 8px;
-  padding-inline-start: 22px;
-  color: var(--muted);
-}
-
-.progress li[data-done] {
-  color: var(--ink);
-}
-
-.progress li[data-done]::marker {
-  content: "✓  ";
-  color: var(--up);
-}

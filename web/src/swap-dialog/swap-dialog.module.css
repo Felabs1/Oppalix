@@ -1,0 +1,61 @@
+/* The swap modal (SwapDialog.tsx), in the trade card's colours and corners. */
+.dialog {
+  inline-size: min(440px, calc(100vw - 32px));
+  padding: 28px;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-box);
+}
+
+/* Only an open dialog is laid out, so the closed state stays hidden (Modern Web Guidance's dialog guide). */
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Scrolling over the modal or its backdrop doesn't scroll the page behind it (same guide). */
+.dialog:modal {
+  overscroll-behavior: contain;
+}
+
+.dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgb(0 0 0 / 45%);
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 600;
+}
+
+.progress {
+  display: grid;
+  gap: 8px;
+  padding-inline-start: 22px;
+  color: var(--muted);
+}
+
+.progress li[data-done] {
+  color: var(--ink);
+}
+
+.progress li[data-done]::marker {
+  content: "✓  ";
+  color: var(--up);
+}
+
+.note {
+  color: var(--muted);
+}
+
+.result {
+  font-weight: 700;
+}
+
+.done {
+  inline-size: 100%;
+}

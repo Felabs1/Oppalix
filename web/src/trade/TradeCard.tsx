@@ -1,12 +1,13 @@
 // The trade card (P1-3, D28): Buy spends CKB on cWBTC, Sell turns cWBTC back into CKB. Type what you pay,
-// and what you'd get shows from a live quote; the button swaps at that quote. The balances are what you
-// and the maker hold in your channels. App.tsx shows this once setup is done.
+// and what you'd get shows from a live quote; the button swaps at that quote, and the swap shows in a
+// modal. The balances are what you and the maker hold in your channels. App.tsx shows this once setup is done.
 import { ccc } from "@ckb-ccc/connector-react";
 import { type ReactNode, useState } from "react";
 import { MAX_SWAP_CKB, MIN_SWAP_CKB } from "../../../swap/pricing/quote.ts";
 import { legs, type Side } from "../../../swap/units/legs.ts";
 import { useChannels } from "../channels/use-channels.ts";
 import { useMakerLink } from "../fiber/use-maker-link.ts";
+import { SwapDialog } from "../swap-dialog/SwapDialog.tsx";
 import { type Coin, CoinBadge } from "../ui/CoinBadge.tsx";
 import { ArrowRightIcon } from "../ui/icons.tsx";
 import { SwapSummary } from "./SwapSummary.tsx";
@@ -117,7 +118,8 @@ export function TradeCard() {
         {busy ? "Swapping…" : `${SIDE_NAME[side]} cWBTC`}
         {!busy && <ArrowRightIcon />}
       </button>
-      <SwapSummary live={live} run={run} onAgain={clear} />
+      {!run && <SwapSummary live={live} />}
+      {run && <SwapDialog run={run} onDone={clear} />}
     </section>
   );
 }
