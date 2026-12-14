@@ -1,0 +1,151 @@
+/* Your profile page (ProfilePage.tsx): the top, then your balances in two groups, side by side from
+   1024px, stacked below that, like the trading page's columns (page/page.module.css). */
+.profile {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.top {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+/* "Back to trading": a link styled like the quiet buttons (base.css), since it goes to another page. */
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  padding: 0 20px;
+  font-weight: 600;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--pill);
+  text-decoration: none;
+}
+
+.heading {
+  font-size: 34px;
+}
+
+.wallet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.wallet img {
+  border-radius: 50%;
+}
+
+/* On a phone the header's wallet button already shows the wallet, so the icon gives its room to the
+   address and its Copy button. */
+@media (width < 520px) {
+  .wallet img {
+    display: none;
+  }
+}
+
+.address {
+  font-family: var(--font-code);
+  font-size: 14px;
+  padding: 10px 14px;
+  background: var(--chip);
+  border-radius: var(--radius);
+}
+
+.total {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 44px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+
+.note {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  align-items: start;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-inline-size: 0;
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.title {
+  font-size: 20px;
+}
+
+.subtotal {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rows li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.amount {
+  flex: 1;
+  font-weight: 500;
+}
+
+.worth {
+  color: var(--muted);
+}
+
+/* Withdrawing, under the channel lines it moves. */
+.action {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+/* No divider when there's nothing to show yet, such as before your channels are read. */
+.action:empty {
+  display: none;
+}
+
+@media (width < 1024px) {
+  .groups {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .total {
+    font-size: 36px;
+  }
+}

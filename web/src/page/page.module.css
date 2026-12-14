@@ -1,5 +1,4 @@
-/* The page frame: the two columns, the profile page, the footer, and the phone's Buy button. Two columns
-   from 1024px. */
+/* The page frame: the two columns, the footer, and the phone's Buy button. Two columns from 1024px. */
 .page {
   min-block-size: 100vh;
   padding: 28px 40px 48px;
@@ -32,34 +31,6 @@
   flex-direction: column;
   gap: 14px;
   min-inline-size: 0;
-}
-
-/* Your profile (ProfilePage.tsx): one column, a little wider than the trade side. */
-.profile {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  inline-size: min(560px, 100%);
-  margin-inline: auto;
-}
-
-.profile h1 {
-  font-size: 30px;
-}
-
-.back {
-  align-self: flex-start;
-  font-weight: 500;
-  color: var(--muted);
-  text-decoration: none;
-}
-
-.back:hover {
-  color: var(--ink);
-}
-
-.empty {
-  color: var(--muted);
 }
 
 .footer {

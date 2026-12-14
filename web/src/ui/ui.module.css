@@ -1,4 +1,5 @@
-/* Pieces several areas share: coin badges, cards, rise/fall chips, and the square icon button. */
+/* Pieces several areas share: coin badges, cards, rise/fall chips, the square icon button, and the Copy
+   button with its status (CopyButton.tsx). */
 .badge {
   display: inline-flex;
   align-items: center;
@@ -101,4 +102,20 @@
   background: transparent;
   border: 1px solid var(--line);
   border-radius: var(--radius);
+}
+
+.copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+/* The status stays on the page while empty (copy-button guide), so it takes no room until it says something. */
+.copied {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.copied:not(:empty) {
+  margin-inline-start: 12px;
 }

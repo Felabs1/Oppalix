@@ -1,4 +1,6 @@
-/* Your channels table and your balances card, sized from the design's Trade board. */
+/* Your channels table, sized from the design's Trade board. Where it's narrower than its columns, as on a
+   phone, each channel becomes a block of labelled lines instead of a table you'd scroll sideways (Modern
+   Web Guidance's responsive-table guide): the column headers are hidden and each cell shows its own. */
 .section {
   display: flex;
   flex-direction: column;
@@ -18,20 +20,14 @@
   font-size: 22px;
 }
 
-.note,
-.label {
+.note {
   font-size: 14px;
   color: var(--muted);
 }
 
-.label {
-  font-family: var(--font);
-  font-size: 15px;
-  font-weight: 400;
-}
-
 .scroll {
   overflow-x: auto;
+  container-type: inline-size;
 }
 
 .table {
@@ -69,6 +65,69 @@
   border-bottom: 0;
 }
 
+@container (width < 560px) {
+  .table {
+    min-inline-size: 0;
+    --label-2: "Your side";
+    --label-3: "Maker's side";
+    --label-4: "Split";
+    --label-5: "Status";
+  }
+
+  .table,
+  .table tbody,
+  .table tr,
+  .table th,
+  .table td {
+    display: block;
+  }
+
+  .table thead {
+    display: none;
+  }
+
+  .table tr {
+    padding-block: 14px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .table th,
+  .table td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 6px 0;
+    border-bottom: 0;
+  }
+
+  .table td::before {
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--muted);
+  }
+
+  .table td:nth-child(2)::before {
+    content: var(--label-2);
+  }
+
+  .table td:nth-child(3)::before {
+    content: var(--label-3);
+  }
+
+  .table td:nth-child(4)::before {
+    content: var(--label-4);
+  }
+
+  .table td:nth-child(5)::before {
+    content: var(--label-5);
+  }
+}
+
 .coin {
   display: inline-flex;
   align-items: center;
@@ -88,35 +147,4 @@
   background: var(--ink);
   border-radius: var(--pill);
   transition: inline-size 700ms ease-out;
-}
-
-.total {
-  font-family: var(--font-display);
-  font-size: 34px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-.holdings {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.holdings li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.holding {
-  flex: 1;
-  font-weight: 500;
-}
-
-.worth {
-  color: var(--muted);
 }

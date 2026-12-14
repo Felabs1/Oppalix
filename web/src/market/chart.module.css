@@ -102,5 +102,13 @@
   display: flex;
   justify-content: space-between;
   font-size: 13px;
+  white-space: nowrap;
   color: var(--muted);
+}
+
+/* On a phone five times don't fit on one line, so show the first, middle and last. */
+@media (width < 520px) {
+  .times > :nth-child(even) {
+    display: none;
+  }
 }

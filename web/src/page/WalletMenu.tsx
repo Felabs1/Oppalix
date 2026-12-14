@@ -1,15 +1,15 @@
 // The wallet button in the header, as in Felix's design ("● Connected ckt1…x8f ⌄"). With no wallet it reads
 // "Connect wallet" and opens CCC's connector, which offers JoyID only (WalletProvider.tsx). Once connected it
 // opens a menu: the wallet, the full address with a Copy button, its CKB, a button to your profile page
-// (ProfilePage.tsx: your balances and withdrawing, D34), and Disconnect.
+// (profile/ProfilePage.tsx: your balances and withdrawing, D34), and Disconnect.
 // The docs' ConnectWallet example uses useCcc()'s `open` and `wallet`
 // (https://docs.nervos.org/docs/integrate-wallets/ccc-wallet). `disconnect` isn't in the docs; it's in
 // @ckb-ccc/connector-react 2.3.1's types (dist/hooks/useCcc.d.ts). The menu is an HTML popover, so Escape or
 // a click outside closes it.
 import { ccc } from "@ckb-ccc/connector-react";
-import { useId, useRef, useState } from "react";
+import { useId, useRef } from "react";
 import { roundedAmount, shortId } from "../format.ts";
-import { messageOf } from "../message-of.ts";
+import { CopyButton } from "../ui/CopyButton.tsx";
 import { ChevronDownIcon } from "../ui/icons.tsx";
 import type { WalletAccount } from "../wallet/use-wallet-account.ts";
 import h from "./header.module.css";
@@ -22,7 +22,6 @@ export function WalletMenu({ account }: { account: WalletAccount }) {
   const { open, disconnect, wallet } = ccc.useCcc();
   const menuId = useId();
   const menu = useRef<HTMLDivElement>(null);
-  const [copied, setCopied] = useState<string>();
 
   if (account.status === "none") {
     return (
@@ -33,11 +32,6 @@ export function WalletMenu({ account }: { account: WalletAccount }) {
   }
 
   const read = account.status === "read" ? account : undefined;
-  const copy = (address: string) =>
-    navigator.clipboard.writeText(address).then(
-      () => setCopied("Address copied."),
-      (error: unknown) => setCopied(`Couldn't copy the address: ${messageOf(error)}`),
-    );
   const leave = () => {
     menu.current?.hidePopover();
     disconnect();
@@ -57,7 +51,7 @@ export function WalletMenu({ account }: { account: WalletAccount }) {
         )}
         <ChevronDownIcon />
       </button>
-      <div id={menuId} ref={menu} popover="auto" className={w.menu} onToggle={() => setCopied(undefined)}>
+      <div id={menuId} ref={menu} popover="auto" className={w.menu}>
         <p className={w.wallet}>
           {wallet && <img src={wallet.icon} alt="" width={28} height={28} />}
           {wallet?.name ?? "Your wallet"}
@@ -65,10 +59,7 @@ export function WalletMenu({ account }: { account: WalletAccount }) {
         {read && (
           <>
             <p className={w.address}>{read.address}</p>
-            <button type="button" data-quiet onClick={() => copy(read.address)}>
-              Copy address
-            </button>
-            {copied && <p role="status">{copied}</p>}
+            <CopyButton text={read.address} label="Copy address" />
             <p className={w.row}>
               <span>CKB in your wallet</span>
               <strong>{roundedAmount(read.balance)}</strong>

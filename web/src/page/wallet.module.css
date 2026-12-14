@@ -1,6 +1,8 @@
 /* The header's wallet button and its menu (WalletMenu.tsx). The button reuses the header's pill. The menu
-   hangs under the button with CSS anchor positioning, which Chromium has (the app is Chromium only, D23);
-   without it the browser shows the popover in the middle of the screen. */
+   hangs under the button with CSS anchor positioning, which Chromium has (the app is Chromium only, D23).
+   On a phone the button isn't at the screen's right edge, so a menu lined up with it would run off the
+   left edge; then it spans the screen instead (position-try-fallbacks, Modern Web Guidance's
+   viewport-aware-dropdowns guide). */
 .connect {
   block-size: 52px;
   padding: 0 22px;
@@ -28,6 +30,14 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-box);
   box-shadow: 0 12px 32px light-dark(rgb(17 17 19 / 12%), rgb(0 0 0 / 50%));
+  position-try-fallbacks: flip-inline, --wallet-menu-across;
+}
+
+@position-try --wallet-menu-across {
+  top: anchor(bottom);
+  right: 16px;
+  left: 16px;
+  inline-size: auto;
 }
 
 .wallet {

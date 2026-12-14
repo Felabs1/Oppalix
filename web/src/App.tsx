@@ -13,9 +13,9 @@ import { MarketPanel } from "./market/MarketPanel.tsx";
 import { useLivePrice } from "./market/use-market.ts";
 import { AppHeader } from "./page/AppHeader.tsx";
 import { NodeFooter } from "./page/NodeFooter.tsx";
-import { ProfilePage } from "./page/ProfilePage.tsx";
 import s from "./page/page.module.css";
 import { useView } from "./page/use-view.ts";
+import { ProfilePage } from "./profile/ProfilePage.tsx";
 import { SetupSteps } from "./setup/SetupSteps.tsx";
 import { TradeCard } from "./trade/TradeCard.tsx";
 import { UseChromeNotice } from "./UseChromeNotice.tsx";
@@ -49,13 +49,7 @@ function Page() {
       <div className={s.frame}>
         <AppHeader account={account} />
         {view === "profile" ? (
-          <ProfilePage
-            account={account}
-            live={live}
-            withdraw={withdraw}
-            connected={signer !== undefined}
-            noChannels={noChannels === true}
-          />
+          <ProfilePage account={account} live={live} withdraw={withdraw} noChannels={noChannels === true} />
         ) : (
           <main className={s.columns}>
             <div className={s.column}>
@@ -70,7 +64,7 @@ function Page() {
         )}
         <NodeFooter />
       </div>
-      {ready && view === "trade" && (
+      {ready && view === "trade" && !withdraw.active && (
         <a className={s.jump} href="#trade">
           Buy or sell
         </a>

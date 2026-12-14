@@ -410,8 +410,18 @@ After the step-6 fix, with `--bursts 50,125 --held 126`, then `--held 126` again
 
 **After P1-7: the swap modal and a profile page (D34).** 2026-12-14, from Felix's run on the live site.
 - **The swap modal:** Buy or Sell now opens a modal with the swap's steps, then "You got … for …" or why it stopped. Commit `d985141`, live on https://oppalix.felabs.dev the same day.
-- **The profile page:** "Your balances" and the Withdraw card moved off the trading page onto a profile page, opened from the wallet menu's "Your profile" button.
-- **Checked** on temporary test pages in the in-app browser, which no longer runs the full app. Still to check in Felix's Chrome: a real swap in the modal, that Esc after a swap resets the trade card, and the profile page with real balances and a withdrawal.
+- **The profile page:** your balances and withdrawing moved off the trading page onto a profile page, opened from the wallet menu's "Your profile" button (commit a105ed3). Redesigned the same day at Felix's request: your address with Copy and your total on top, then "In your channels" with Withdraw under it (greyed out, with the reason, when there's nothing to withdraw) and "In your JoyID wallet", side by side on a laptop.
+- **Checked** on temporary test pages in the in-app browser, which no longer runs the full app. Still to check in Felix's Chrome: a real swap in the modal, that Esc after a swap resets the trade card, and the profile page with real channels, a withdrawal and the Copy button.
+
+**The page on a phone (D35).** 2026-12-14, at Felix's request: every part of the page checked at 375 px and 360 px with sample data. Fixed:
+- the wallet menu running off the screen;
+- "Your channels" hiding two columns off to the right;
+- the trade card cutting off small cWBTC amounts (on a laptop too);
+- the chart's times wrapping;
+- the "Buy or sell" button showing during a withdrawal;
+- the profile page's Copy button wrapping onto its own line.
+
+Two choices are left to Felix: the floating "Buy or sell" button covering the bottom of the trade card, and the maker's status showing as a bare dot on a phone. Not checked on a real phone.
 
 ## Broken
 

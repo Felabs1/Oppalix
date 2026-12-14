@@ -99,15 +99,16 @@ Imports flow one way: entry points → service → roles → data access → tra
 
   | Folder | Job |
   |---|---|
-  | `page/` | Header (the maker's pill, the wallet button and menu (D29), the theme button), footer with the browser node, the light/dark choice, the two-column frame, and the profile page at `#profile` with "Your balances" and withdrawing (D34) |
+  | `page/` | Header (the maker's pill, the wallet button and menu (D29), the theme button), footer with the browser node, the light/dark choice, the two-column frame, and which page shows (`use-view.ts`: trading, or the profile at `#profile`, D34) |
+  | `profile/` | Your profile page (D34): your address and total, then what's in your channels with Withdraw under it, and what's in your JoyID wallet |
   | `market/` | Pair, live price, 24h stats, range buttons and the SVG chart, from the service's `/prices` routes |
   | `trade/` | The trade card with Buy and Sell tabs (D28): live quote, swap steps (`trade.ts`), the service client |
   | `swap-dialog/` | The modal a swap shows in: each step, then what the trader got or why it stopped (D34) |
   | `setup/` | The four setup steps, shown in the trade card's place until done |
-  | `holdings/` | "Your channels" table and "Your balances" card, shown on the profile page (D34), including the wallet's cWBTC and the CKB its cells hold (`wallet-cwbtc.ts`), and the CKB in its other cells (`wallet-capacity.ts`, D31) |
-  | `withdraw/` | Withdrawing (D30): closing both channels cooperatively and following each close, then sending the node's own CKB and cWBTC to the wallet |
+  | `holdings/` | "Your channels" table, and the profile page's balance groups worked out (`balances.ts`, D34), including the wallet's cWBTC and the CKB its cells hold (`wallet-cwbtc.ts`), and the CKB in its other cells (`wallet-capacity.ts`, D31) |
+  | `withdraw/` | Withdrawing (D30): closing both channels cooperatively and following each close, then sending the node's own CKB and cWBTC to the wallet. The steps sit on the profile page; a card shows their progress on the trading page (D34) |
   | `channels/`, `wallet/`, `fiber/` | Channel, wallet and node logic, shared by the above (`use-channels.ts` reads both channels once for the page) |
-  | `ui/` | Coin badges, icons, cards and chips |
+  | `ui/` | Coin badges, icons, cards, chips and the Copy button |
 
 - For early testing, the trader is a second native `fnn` node in `nodes/trader/`. It uses P2P `127.0.0.1:8238` and RPC `127.0.0.1:8237`, and is driven by scripts.
 
