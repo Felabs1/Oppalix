@@ -2,6 +2,7 @@
 //
 // Usage: npm run service
 // Listens on 127.0.0.1:8300 only, like the node's RPC (D8). The maker's node must be running.
+// ALLOWED_ORIGIN (e.g. https://oppalix.felabs.dev) lets that one site call the API from a browser (CORS).
 //
 //   POST /quotes             { traderPubkey, maxCkb }      -> a buy quote, with the maker's pubkey
 //                            { traderPubkey, side: "sell", cwbtcAmount } -> a sell quote (D28)
@@ -27,6 +28,24 @@ const MAX_BODY_BYTES = 16 * 1024;
 const STATUS = { bad_request: 400, not_found: 404, conflict: 409, gone: 410, unavailable: 503 } as const;
 const PUBKEY = /^0[23][0-9a-f]{64}$/; // a compressed public key, as node_info shows it
 const HASH = /^0x[0-9a-f]{64}$/;
+const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN; // unset: no other site may call (local dev uses Vite's proxy)
+const PREFLIGHT_MAX_AGE_S = 7200; // Chromium's cap (MDN, Access-Control-Max-Age)
+
+/** CORS for the web app's own domain (MDN's CORS guide). Returns true when it answered a preflight. */
+function allowCrossSite(req: IncomingMessage, res: ServerResponse): boolean {
+  if (!ALLOWED_ORIGIN) return false;
+  res.setHeader("vary", "origin"); // the answer depends on who asks
+  if (req.headers.origin === ALLOWED_ORIGIN) res.setHeader("access-control-allow-origin", ALLOWED_ORIGIN);
+  if (req.method !== "OPTIONS") return false;
+  res
+    .writeHead(204, {
+      "access-control-allow-methods": "GET, POST",
+      "access-control-allow-headers": "content-type",
+      "access-control-max-age": String(PREFLIGHT_MAX_AGE_S),
+    })
+    .end();
+  return true;
+}
 
 function send(res: ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, { "content-type": "application/json" });
@@ -108,6 +127,7 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
 
 // Node's docs: set a request timeout when no proxy sits in front. As an option it also caps the headers timeout.
 const server = createServer({ requestTimeout: 30_000 }, (req, res) => {
+  if (allowCrossSite(req, res)) return;
   route(req, res).catch((err: unknown) => {
     if (err instanceof ServiceError) return send(res, STATUS[err.code], { error: err.message });
     console.error(`[${new Date().toISOString()}] ${req.method} ${req.url}: ${String(err)}`);
@@ -118,7 +138,8 @@ const server = createServer({ requestTimeout: 30_000 }, (req, res) => {
 const started = await startService();
 server.listen(PORT, HOST, () => {
   const dropped = started.droppedLastLine ? " | dropped a cut-off last line" : "";
+  const site = ALLOWED_ORIGIN ? ` | allows ${ALLOWED_ORIGIN}` : "";
   console.log(
-    `Swap service on http://${HOST}:${PORT} | ${started.swaps} swaps in the log, ${started.resumed} resumed${dropped}`,
+    `Swap service on http://${HOST}:${PORT} | ${started.swaps} swaps in the log, ${started.resumed} resumed${dropped}${site}`,
   );
 });
