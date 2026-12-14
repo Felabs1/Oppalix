@@ -1,6 +1,6 @@
-// What you hold, under the trade card: cWBTC and CKB in your channels and in your JoyID wallet, and what
-// it's all worth in dollars at Binance's prices (D17). The wallet's cWBTC sits in cells that also hold CKB,
-// which isn't plain CKB, so that CKB has its own line (D30). So does the CKB in the wallet's other cells,
+// What you hold, on your profile page (page/ProfilePage.tsx, D34): cWBTC and CKB in your channels and in
+// your JoyID wallet, and what it's all worth in dollars at Binance's prices (D17). The wallet's cWBTC sits
+// in cells that also hold CKB, which isn't plain CKB, so that CKB has its own line (D30). So does the CKB in the wallet's other cells,
 // DOBs and other tokens, so the CKB lines add up to what JoyID shows (D31). Your node's own CKB, kept for
 // its channel reserve, isn't counted: it isn't yours to spend.
 import { useChannels } from "../channels/use-channels.ts";

@@ -4,22 +4,23 @@
 // https://www.fiber.world/docs/build/sdk/wasm-node
 // The layout is Felix's Trading App design: the market on the left, the trade card on the right. Until setup
 // is done, the setup card takes the trade card's place; after that, setup folds into one line. While a
-// withdrawal is closing the channels, its progress takes that place (D30).
+// withdrawal is closing the channels, its progress takes that place (D30). Your balances and withdrawing
+// are on your profile page (#profile), opened from the wallet menu (D34).
 import { ccc } from "@ckb-ccc/connector-react";
 import { isReady, useChannels } from "./channels/use-channels.ts";
-import { BalancesCard } from "./holdings/BalancesCard.tsx";
 import { ChannelsTable } from "./holdings/ChannelsTable.tsx";
 import { MarketPanel } from "./market/MarketPanel.tsx";
 import { useLivePrice } from "./market/use-market.ts";
 import { AppHeader } from "./page/AppHeader.tsx";
 import { NodeFooter } from "./page/NodeFooter.tsx";
+import { ProfilePage } from "./page/ProfilePage.tsx";
 import s from "./page/page.module.css";
+import { useView } from "./page/use-view.ts";
 import { SetupSteps } from "./setup/SetupSteps.tsx";
 import { TradeCard } from "./trade/TradeCard.tsx";
 import { UseChromeNotice } from "./UseChromeNotice.tsx";
 import { useWalletAccount } from "./wallet/use-wallet-account.ts";
 import { WalletProvider } from "./wallet/WalletProvider.tsx";
-import { NodeSweep } from "./withdraw/NodeSweep.tsx";
 import { useWithdraw } from "./withdraw/use-withdraw.ts";
 import { WithdrawCard } from "./withdraw/WithdrawCard.tsx";
 
@@ -38,6 +39,7 @@ function Page() {
   const live = useLivePrice();
   const channels = useChannels();
   const withdraw = useWithdraw();
+  const view = useView();
   const read = channels.status === "read" ? channels : undefined;
   const ready = signer !== undefined && isReady(read?.ckb) && isReady(read?.cwbtc);
   const noChannels = read && !read.ckb && !read.cwbtc && read.closing.length === 0 && !withdraw.active;
@@ -46,22 +48,29 @@ function Page() {
     <div className={s.page}>
       <div className={s.frame}>
         <AppHeader account={account} />
-        <main className={s.columns}>
-          <div className={s.column}>
-            <MarketPanel live={live} />
-            <ChannelsTable />
-          </div>
-          <div className={s.side}>
-            {withdraw.active ? <WithdrawCard withdraw={withdraw} /> : ready ? <TradeCard /> : <SetupSteps />}
-            {signer && <BalancesCard account={account} live={live} />}
-            {signer && !withdraw.active && <WithdrawCard withdraw={withdraw} />}
-            {signer && noChannels && <NodeSweep />}
-            {ready && <SetupSteps />}
-          </div>
-        </main>
+        {view === "profile" ? (
+          <ProfilePage
+            account={account}
+            live={live}
+            withdraw={withdraw}
+            connected={signer !== undefined}
+            noChannels={noChannels === true}
+          />
+        ) : (
+          <main className={s.columns}>
+            <div className={s.column}>
+              <MarketPanel live={live} />
+              <ChannelsTable />
+            </div>
+            <div className={s.side}>
+              {withdraw.active ? <WithdrawCard withdraw={withdraw} /> : ready ? <TradeCard /> : <SetupSteps />}
+              {ready && <SetupSteps />}
+            </div>
+          </main>
+        )}
         <NodeFooter />
       </div>
-      {ready && (
+      {ready && view === "trade" && (
         <a className={s.jump} href="#trade">
           Buy or sell
         </a>

@@ -1,7 +1,7 @@
 // The swap in a modal (Felix, 2026-12-14): it opens when the trader presses Buy or Sell, shows each step as
 // it happens, then what they got or why the swap stopped. It can't be closed while the swap runs; once it
 // ends, Done or Esc closes it and the trade card is ready again. A native <dialog> opened with showModal(),
-// which gives the backdrop, focus handling and Esc (MDN and Modern Web Guidance's dialog guide).
+// which gives the backdrop, focus handling and Esc (Modern Web Guidance's dialog guide).
 import { useEffect, useRef } from "react";
 import type { SwapRun } from "../trade/use-swap.ts";
 import s from "./swap-dialog.module.css";

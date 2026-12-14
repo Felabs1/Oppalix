@@ -99,11 +99,12 @@ Imports flow one way: entry points → service → roles → data access → tra
 
   | Folder | Job |
   |---|---|
-  | `page/` | Header (the maker's pill, the wallet button and menu (D29), the theme button), footer with the browser node, the light/dark choice, the two-column frame |
+  | `page/` | Header (the maker's pill, the wallet button and menu (D29), the theme button), footer with the browser node, the light/dark choice, the two-column frame, and the profile page at `#profile` with "Your balances" and withdrawing (D34) |
   | `market/` | Pair, live price, 24h stats, range buttons and the SVG chart, from the service's `/prices` routes |
   | `trade/` | The trade card with Buy and Sell tabs (D28): live quote, swap steps (`trade.ts`), the service client |
+  | `swap-dialog/` | The modal a swap shows in: each step, then what the trader got or why it stopped (D34) |
   | `setup/` | The four setup steps, shown in the trade card's place until done |
-  | `holdings/` | "Your channels" table and "Your balances" card, including the wallet's cWBTC and the CKB its cells hold (`wallet-cwbtc.ts`), and the CKB in its other cells (`wallet-capacity.ts`, D31) |
+  | `holdings/` | "Your channels" table and "Your balances" card, shown on the profile page (D34), including the wallet's cWBTC and the CKB its cells hold (`wallet-cwbtc.ts`), and the CKB in its other cells (`wallet-capacity.ts`, D31) |
   | `withdraw/` | Withdrawing (D30): closing both channels cooperatively and following each close, then sending the node's own CKB and cWBTC to the wallet |
   | `channels/`, `wallet/`, `fiber/` | Channel, wallet and node logic, shared by the above (`use-channels.ts` reads both channels once for the page) |
   | `ui/` | Coin badges, icons, cards and chips |

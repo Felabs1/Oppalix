@@ -373,7 +373,7 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
 
 ### D27. The trader page follows Felix's Trading App design (P1-3)
 - **What:**
-  - **Layout:** Felix's "Trading App" boards (Trade and Mobile, light and dark, received 2026-12-12). The market goes on the left: pair, price, 24h change, stats, range buttons, chart, then "Your channels". The Buy card goes on the right, with "Your balances" under it. Below 1024 px the columns stack, and a fixed Buy button jumps to the card.
+  - **Layout:** Felix's "Trading App" boards (Trade and Mobile, light and dark, received 2026-12-12). The market goes on the left: pair, price, 24h change, stats, range buttons, chart, then "Your channels". The Buy card goes on the right, with "Your balances" under it (moved to a profile page on 2026-12-14, D34). Below 1024 px the columns stack, and a fixed Buy button jumps to the card.
   - **Look:** Inter for text and Space Grotesk for prices and headings (Latin subsets from Google Fonts, SIL OFL, 48,260 and 22,320 bytes, in `web/public/fonts`). Black and white, with green for a rise and red for a fall. Light and dark come from CSS `light-dark()`: the page follows the system setting until the theme button sets `data-theme` on `<html>`, kept in local storage.
   - **Every number is real:**
     - **Chart and 24h stats:** Binance's 15-minute closes.
@@ -452,7 +452,7 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
 
 ### D30. Withdrawing to the wallet: a cooperative close, then the node's own CKB (P1-3)
 - **What:**
-  - **Withdraw card**, under "Your balances": "Withdraw to my wallet", then a confirm step, then "Close channels and withdraw".
+  - **Withdraw card**, under "Your balances" (on the profile page since D34): "Withdraw to my wallet", then a confirm step, then "Close channels and withdraw".
     - The confirm step lists what each channel sends back (your side plus its reserve: 100 CKB for the CKB channel, 185 CKB for the cWBTC one) and what you give up: new channels and the four setup steps to trade again.
     - The button is off while a swap is running (a held payment on either side) or a channel is still opening.
     - It closes each channel with `shutdown_channel`, `force: false` and no `close_script`, so each side goes to the shutdown script saved at opening, the JoyID lock.
@@ -515,6 +515,23 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
   - MDN: https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS, https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Access-Control-Max-Age
   - fiber-js isolation: https://www.fiber.world/docs/build/sdk/wasm-node
 - **Decided:** 2026-12-14, by Felix, approving each change ("Yes, make it", "Yes, commit and push").
+
+### D34. The swap shows in a modal, and a profile page holds "Your balances" and withdrawing (P1-7 follow-up)
+- **What:**
+  - **The swap modal** (`web/src/swap-dialog/`): pressing Buy or Sell opens a modal over the page. It shows each step of the swap, then "You got … for …" or why the swap stopped and what happened to the trader's funds. It can't be closed while the swap runs. Once it ends, Done or Esc closes it and the trade card is ready again. The box under the button now only shows the quote's terms.
+  - **The profile page** (`page/ProfilePage.tsx`, at `#profile`): "Your balances", unchanged (D30, D31), then the Withdraw card and, once no channel is open, "Your node's CKB" (D30). The wallet menu has a "Your profile" button that opens it, and the page has "Back to trading". The trading page keeps the market, "Your channels", the trade card and setup; while a withdrawal is closing the channels, its progress still takes the trade card's place there.
+- **Why:** Felix, 2026-12-14, after his run on the live site:
+  - The swap's steps and "Swap complete." showed in the box under the button, often below the screen, and didn't say what the trader got.
+  - Balances and withdrawing are about the trader's own account, not the trade, so they go on a profile page reached from the wallet menu. A first try put the balances inside the menu itself; Felix rejected it for a page of its own ("i should have a profile page").
+- **How:**
+  - The modal is the browser's own `<dialog>`, opened with `showModal()`, which gives the backdrop, focus handling and Esc. While the swap runs, `closedby="none"` (Chromium, D23) and a `cancel` guard keep it open. Scrolling over it doesn't scroll the page.
+  - The page choice lives in the address's hash (`page/use-view.ts`): `#profile` shows the profile page and any other hash the trading page. No router package or server setup is needed, and the browser's Back button moves between the two. "Back to trading" links to `#top`, which also scrolls to the top.
+- **Checked:** lint, typecheck, 146 tests (4 new, for the modal's wording) and the build. On temporary test pages in the in-app browser, since it no longer runs the full app (it isn't cross-origin isolated):
+  - The modal's steps, result line and failure message showed correctly; Esc during the swap was ignored; Done closed it and reset the trade card.
+  - The wallet menu's "Your profile" button opened the profile page and closed the menu; the page showed all six balance rows and the total; "Back to trading" and the browser's Back button both worked. The Withdraw card hides itself without open channels, as before, so the test page (with no node) didn't show it.
+  - **Not checked:** a real swap in the modal, and Esc after a swap ends. In that browser Esc closed the modal, but no `close` event arrived, even for a plain dialog, so the trade card's reset after Esc is unconfirmed. Felix checks both in Chrome on the live site.
+- **Sources:** Modern Web Guidance's `dialog`, `platform-controls-dismiss-dialog` and `prevent-page-scroll-under-modal-dialog` guides (`npx modern-web-guidance retrieve`), read 2026-12-14.
+- **Decided:** 2026-12-14, by Felix ("Yes, build it"; the profile page in his own words).
 
 ## Open decisions
 

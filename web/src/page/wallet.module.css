@@ -59,6 +59,19 @@
   gap: 12px;
 }
 
+/* "Your profile": a link that looks like the page's main buttons (base.css), since it opens another page. */
+.profile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 44px;
+  font-weight: 600;
+  color: var(--on-ink);
+  background: var(--ink);
+  border-radius: var(--pill);
+  text-decoration: none;
+}
+
 .row span,
 .note {
   font-size: 14px;
