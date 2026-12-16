@@ -458,7 +458,7 @@ P1-7 is done: the app went live at https://oppalix.felabs.dev on 2026-12-14, and
 
 Left for later by Felix (2026-12-14), as it isn't on the checklist: auth and rate limits on the now-public API (D18, D33). Also not started: backups of the server maker's node data.
 
-P1-5, real users, runs in the background: the tester invite is drafted for Felix to post on Nervos Talk, and Felix is inviting a Fiber DevRel on Telegram. Work doesn't wait for testers (Felix, 2026-12-15). P2-1, the Lightning leg, was checked on 2026-12-15 and is roadmap only (D37): Testnet has no public Cross-Chain Hub, so it would mean running our own Lightning node. Next: the research items P2-2 to P2-4, then P1-6, quest fields 10 and 14, by 2026-12-17. See [TASKS.md](TASKS.md).
+P1-5, real users, runs in the background: the tester invite is drafted for Felix to post on Nervos Talk, and Felix is inviting a Fiber DevRel on Telegram. Work doesn't wait for testers (Felix, 2026-12-15). P2-1, the Lightning leg, was checked on 2026-12-15 and is roadmap only (D37): Testnet has no public Cross-Chain Hub, so it would mean running our own Lightning node. P2-5, agentic trading, was added on 2026-12-16 as roadmap only, for quest field 14. Next: the research items P2-2 to P2-4, then P1-6, quest fields 10 and 14, by 2026-12-17. See [TASKS.md](TASKS.md).
 
 ## Hackathon
 

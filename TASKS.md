@@ -69,3 +69,4 @@ In priority order. **P0** is needed for a working hackathon demo, **P1** complet
 - [ ] **P2-2. Research Payjoin-style privacy** against front-running. It isn't in the docs.
 - [ ] **P2-3. Research order matching** between many traders.
 - [ ] **P2-4. Research a BTC path that doesn't use wrapped assets.**
+- [ ] **P2-5. Agentic trading:** software agents swap through the same swap API. Roadmap only, added by Felix 2026-12-16: not built before the deadline, and it goes into quest field 14. Fiber's docs list software agents as a use case ("Interactive and Autonomous Payments": Fiber Pay, FiberAgentPay). The command-line trader (`npm run trade`) already swaps from a script, so it's the starting point. Open question: the maker's 1% spread is the main cost of many small trades, since direct channel payments carry no Fiber fee.
