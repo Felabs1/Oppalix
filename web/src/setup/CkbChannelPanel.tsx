@@ -1,10 +1,12 @@
-// Setup step 2: opens the trader's CKB channel with the maker (D24), one click per step: prepare (Fiber
-// agrees the channel with the maker), sign (JoyID's popup), then wait until it's ready. Signing gets its
+// Setup step 2: opens the trader's CKB channel with the maker (D24), one click per step: prepare (check
+// the wallet's free CKB, then Fiber agrees the channel with the maker), sign (JoyID's popup), then wait
+// until it's ready. Failures show in plain words (opening-errors.ts). Signing gets its
 // own click because browsers only allow popups right after a click.
 import { ccc } from "@ckb-ccc/connector-react";
 import type { CkbJsonRpcTransaction } from "@nervosnetwork/fiber-js";
 import { useState } from "react";
-import { MIN_CHANNEL_CKB, parseChannelCkb, prepareCkbChannel } from "../channels/ckb-channel.ts";
+import { checkWalletCovers, MIN_CHANNEL_CKB, parseChannelCkb, prepareCkbChannel } from "../channels/ckb-channel.ts";
+import { openingErrorText } from "../channels/opening-errors.ts";
 import { refreshChannels, useChannels } from "../channels/use-channels.ts";
 import { startNode } from "../fiber/node.ts";
 import { messageOf } from "../message-of.ts";
@@ -27,12 +29,14 @@ export function CkbChannelPanel() {
 
   const run = (doing: string, action: () => Promise<void>) => {
     setStep({ name: "busy", doing });
-    action().catch((error: unknown) => setStep({ name: "failed", message: messageOf(error) }));
+    action().catch((error: unknown) => setStep({ name: "failed", message: openingErrorText(error) }));
   };
 
   const prepare = (wallet: ccc.Signer) =>
-    run("Agreeing the channel with the maker…", async () => {
+    run("Checking your wallet…", async () => {
       const ckb = parseChannelCkb(amount);
+      checkWalletCovers(await wallet.getBalance(), ckb);
+      setStep({ name: "busy", doing: "Agreeing the channel with the maker…" });
       const result = await prepareCkbChannel(await startNode(), ckb, await walletFundingLock(wallet));
       setStep({ name: "sign", channelId: result.channel_id, tx: result.unsigned_funding_tx, ckb });
     });

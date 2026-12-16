@@ -3,6 +3,7 @@
 // its 100 CKB reserve, as in P0-2. Steps from https://www.fiber.world/docs/build/sdk/wasm-node:
 // connect to the peer, open with external funding, have the wallet sign, then submit.
 import type { Channel, Fiber, OpenChannelWithExternalFundingResult } from "@nervosnetwork/fiber-js";
+import { formatAmount } from "../../../swap/units/format.ts";
 import { connectToMaker, MAKER } from "../fiber/maker.ts";
 import type { FundingLock } from "../wallet/funding.ts";
 
@@ -24,6 +25,22 @@ export function parseChannelCkb(text: string): bigint {
   const ckb = BigInt(trimmed);
   if (ckb < MIN_CHANNEL_CKB) throw new Error(`A channel needs at least ${MIN_CHANNEL_CKB} CKB`);
   return ckb;
+}
+
+// Room for the funding fee, which is about 0.00002 CKB at FUNDING_FEE_RATE: 0.001 CKB covers it many times.
+const FEE_ROOM = 100_000n;
+
+/**
+ * Throws, before the maker is asked, if the wallet's free CKB can't fund a channel of `ckb`. Free CKB is
+ * CCC's getBalance: plain cells only. Testers' openings failed on this on 2026-12-16 (PROJECT_STATE).
+ */
+export function checkWalletCovers(walletShannons: bigint, ckb: bigint): void {
+  if (walletShannons >= ckb * SHANNONS_PER_CKB + FEE_ROOM) return;
+  const canPutInLess = walletShannons >= MIN_CHANNEL_CKB * SHANNONS_PER_CKB + FEE_ROOM;
+  throw new Error(
+    `Your wallet has ${formatAmount(walletShannons)} CKB free, and this channel needs ${ckb} CKB plus a small fee. ` +
+      `Get free Testnet CKB at faucet.nervos.org${canPutInLess ? ", or put in less" : ""}.`,
+  );
 }
 
 /** Whether a channel carries plain CKB (no token). */
