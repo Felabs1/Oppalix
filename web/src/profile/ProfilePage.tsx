@@ -44,14 +44,24 @@ export function ProfilePage({ account, live, withdraw, noChannels }: Props) {
       ) : (
         <div className={s.groups}>
           <div className={s.column}>
-            <HoldingGroup title="In your channels" holdings={inChannels} prices={prices}>
+            <HoldingGroup
+              title="In your channels"
+              holdings={inChannels}
+              reading={channels.status === "checking"}
+              prices={prices}
+            >
               <div className={s.action}>
                 <WithdrawSteps withdraw={withdraw} />
               </div>
             </HoldingGroup>
             {noChannels && <NodeSweep />}
           </div>
-          <HoldingGroup title="In your JoyID wallet" holdings={inWallet} prices={prices} />
+          <HoldingGroup
+            title="In your JoyID wallet"
+            holdings={inWallet}
+            reading={account.status === "reading"}
+            prices={prices}
+          />
         </div>
       )}
     </main>

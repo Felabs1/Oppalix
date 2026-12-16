@@ -1,6 +1,7 @@
 // Each channel's close, from asking the maker to CKB confirming the closing transaction (D30).
 import { explorerTx, shortId } from "../format.ts";
 import { CoinBadge } from "../ui/CoinBadge.tsx";
+import { Waiting } from "../ui/Waiting.tsx";
 import type { Progress, Withdraw } from "./use-withdraw.ts";
 import s from "./withdraw.module.css";
 
@@ -14,7 +15,7 @@ function stepText(row: Progress): string {
 }
 
 export function ClosingProgress({ withdraw }: { withdraw: Withdraw }) {
-  if (withdraw.progress.length === 0) return <p>Asking the maker to close your channels…</p>;
+  if (withdraw.progress.length === 0) return <Waiting>Asking the maker to close your channels…</Waiting>;
   return (
     <>
       <ul className={s.list}>
@@ -35,11 +36,11 @@ export function ClosingProgress({ withdraw }: { withdraw: Withdraw }) {
           </li>
         ))}
       </ul>
-      <p className={s.note}>
+      <Waiting className={s.note} active={!withdraw.done}>
         {withdraw.done
           ? "Done. To trade again, open new channels in the setup steps."
           : "Your balances update once CKB confirms each closing transaction, usually within a few minutes."}
-      </p>
+      </Waiting>
     </>
   );
 }

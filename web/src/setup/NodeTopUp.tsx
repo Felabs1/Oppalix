@@ -4,6 +4,7 @@
 import { ccc } from "@ckb-ccc/connector-react";
 import { useState } from "react";
 import { messageOf } from "../message-of.ts";
+import { Waiting } from "../ui/Waiting.tsx";
 import { buildTopUp, type TopUpTx } from "../wallet/node-top-up.ts";
 import { sendPreparedTx } from "../wallet/send-prepared.ts";
 import { NODE_CKB_TARGET, topUpAmount } from "../wallet/top-up.ts";
@@ -23,7 +24,7 @@ export function NodeTopUp({ node }: { node: NodeCkb | undefined }) {
   const [step, setStep] = useState<Step>({ name: "idle" });
 
   if (!signer) return null;
-  if (!node) return <p>Reading your node's CKB…</p>;
+  if (!node) return <Waiting>Reading your node's CKB…</Waiting>;
   if ("error" in node) return <p role="alert">Couldn't read your node's CKB. {node.error}</p>;
 
   const amount = topUpAmount(node.balance);
@@ -46,7 +47,7 @@ export function NodeTopUp({ node }: { node: NodeCkb | undefined }) {
       Your node has {ckbOf(node.balance)} of the {ckbOf(NODE_CKB_TARGET)} CKB it needs. <code>{node.address}</code>
     </p>
   );
-  if (step.name === "busy") return <p>{step.doing}</p>;
+  if (step.name === "busy") return <Waiting>{step.doing}</Waiting>;
   if (step.name === "review") {
     return (
       <>
@@ -64,9 +65,9 @@ export function NodeTopUp({ node }: { node: NodeCkb | undefined }) {
     return (
       <>
         {balance}
-        <p>
+        <Waiting>
           Sent <code>{step.txHash}</code>. This step is done once CKB confirms it, usually within a minute.
-        </p>
+        </Waiting>
       </>
     );
   }

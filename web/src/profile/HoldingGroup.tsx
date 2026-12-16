@@ -7,11 +7,13 @@ import { type Holding, totalWorth, worth } from "../holdings/balances.ts";
 import type { Live } from "../market/use-market.ts";
 import { CoinBadge } from "../ui/CoinBadge.tsx";
 import ui from "../ui/ui.module.css";
+import { Waiting } from "../ui/Waiting.tsx";
 import s from "./profile.module.css";
 
-type Props = { title: string; holdings: Holding[] | string; prices?: Live; children?: ReactNode };
+// reading: the group is still being read, so its note gets the loading spinner.
+type Props = { title: string; holdings: Holding[] | string; reading: boolean; prices?: Live; children?: ReactNode };
 
-export function HoldingGroup({ title, holdings, prices, children }: Props) {
+export function HoldingGroup({ title, holdings, reading, prices, children }: Props) {
   const titleId = useId();
   const total = prices && typeof holdings !== "string" ? usd(totalWorth(holdings, prices)) : "…";
   return (
@@ -23,7 +25,9 @@ export function HoldingGroup({ title, holdings, prices, children }: Props) {
         <p className={s.subtotal}>{total}</p>
       </div>
       {typeof holdings === "string" ? (
-        <p className={s.note}>{holdings}</p>
+        <Waiting className={s.note} active={reading}>
+          {holdings}
+        </Waiting>
       ) : (
         <ul className={s.rows}>
           {holdings.map((holding) => (

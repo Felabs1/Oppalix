@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { startNode } from "../fiber/node.ts";
 import { shortId } from "../format.ts";
 import { messageOf } from "../message-of.ts";
+import { Waiting } from "../ui/Waiting.tsx";
 import s from "./page.module.css";
 
 type Node = { info: NodeInfoResult } | { error: string };
@@ -27,7 +28,7 @@ export function NodeFooter() {
 
   return (
     <footer className={s.footer}>
-      {node === undefined && <p>Starting your Fiber node…</p>}
+      {node === undefined && <Waiting>Starting your Fiber node…</Waiting>}
       {node && "error" in node && <p role="alert">Your Fiber node couldn't start. {node.error}</p>}
       {node && "info" in node && (
         <p>

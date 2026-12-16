@@ -11,6 +11,7 @@ import { useState } from "react";
 import { MIN_CHANNEL_CKB } from "../channels/ckb-channel.ts";
 import { useChannels } from "../channels/use-channels.ts";
 import { CoinBadge } from "../ui/CoinBadge.tsx";
+import { Waiting } from "../ui/Waiting.tsx";
 import { ClosingProgress } from "./ClosingProgress.tsx";
 import { type ChannelCoin, canClose, RESERVE, swapInFlight } from "./close-channels.ts";
 import type { Withdraw } from "./use-withdraw.ts";
@@ -54,7 +55,7 @@ export function WithdrawSteps({ withdraw }: { withdraw: Withdraw }) {
     <>
       {following && <ClosingProgress withdraw={withdraw} />}
       {withdraw.error && <p role="alert">{withdraw.error}</p>}
-      {starting && <p>Asking the maker to close your channels…</p>}
+      {starting && <Waiting>Asking the maker to close your channels…</Waiting>}
       {!following && !starting && open.length === 0 && !withdraw.error && (
         <>
           <p className={s.note}>Nothing to withdraw: you have no open channels.</p>

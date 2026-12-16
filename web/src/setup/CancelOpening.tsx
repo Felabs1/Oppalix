@@ -4,6 +4,7 @@
 import { ccc } from "@ckb-ccc/connector-react";
 import { useState } from "react";
 import { messageOf } from "../message-of.ts";
+import { Waiting } from "../ui/Waiting.tsx";
 import { buildCancelTx, type CancelTx } from "../wallet/cancel-funding.ts";
 import { sendPreparedTx } from "../wallet/send-prepared.ts";
 
@@ -30,7 +31,7 @@ export function CancelOpening() {
   const build = () =>
     run("Building the cancel transaction…", async () => ({ name: "review", cancel: await buildCancelTx(signer) }));
 
-  if (step.name === "busy") return <p>{step.doing}</p>;
+  if (step.name === "busy") return <Waiting>{step.doing}</Waiting>;
   if (step.name === "review") {
     const { cancel } = step;
     return (

@@ -6,6 +6,7 @@ import { SPREAD_BPS } from "../../../swap/pricing/quote.ts";
 import { usd, wholeNumber } from "../format.ts";
 import { PairBadge } from "../ui/CoinBadge.tsx";
 import ui from "../ui/ui.module.css";
+import { Waiting } from "../ui/Waiting.tsx";
 import s from "./market.module.css";
 import { dayStats } from "./market-math.ts";
 import { PriceChart } from "./PriceChart.tsx";
@@ -64,7 +65,11 @@ export function MarketPanel({ live }: { live: Polled<Live> }) {
         <PriceChart points={chart.value} range={range} />
       ) : (
         <div className={s.chartEmpty}>
-          {chart.error ? <p role="alert">Couldn't load the chart. {chart.error}</p> : <p>Loading the chart…</p>}
+          {chart.error ? (
+            <p role="alert">Couldn't load the chart. {chart.error}</p>
+          ) : (
+            <Waiting>Loading the chart…</Waiting>
+          )}
         </div>
       )}
       {live.error && <p role="alert">Couldn't read the live price. {live.error}</p>}

@@ -4,6 +4,7 @@
 // which gives the backdrop, focus handling and Esc (Modern Web Guidance's dialog guide).
 import { useEffect, useRef } from "react";
 import type { SwapRun } from "../trade/use-swap.ts";
+import { Spinner } from "../ui/Waiting.tsx";
 import s from "./swap-dialog.module.css";
 import { dialogTitle, resultLine, stepLabels, stoppedLine } from "./swap-text.ts";
 
@@ -11,6 +12,9 @@ export function SwapDialog({ run, onDone }: { run: SwapRun; onDone: () => void }
   const dialog = useRef<HTMLDialogElement>(null);
   const done = useRef<HTMLButtonElement>(null);
   const running = run.ended === undefined;
+  const labels = stepLabels(run.quote.side);
+  // The step the swap is on: the first one not done yet, while it runs. It gets the loading spinner.
+  const now = running ? labels.find(([step]) => !run.done.includes(step))?.[0] : undefined;
 
   useEffect(() => {
     if (dialog.current && !dialog.current.open) dialog.current.showModal();
@@ -33,8 +37,9 @@ export function SwapDialog({ run, onDone }: { run: SwapRun; onDone: () => void }
         {dialogTitle(run)}
       </h1>
       <ol className={s.progress} aria-live="polite">
-        {stepLabels(run.quote.side).map(([step, label]) => (
-          <li key={step} data-done={run.done.includes(step) || undefined}>
+        {labels.map(([step, label]) => (
+          <li key={step} data-done={run.done.includes(step) || undefined} data-now={step === now || undefined}>
+            {step === now && <Spinner />}
             {label}
           </li>
         ))}

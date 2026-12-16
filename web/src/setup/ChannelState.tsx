@@ -4,6 +4,7 @@ import { ccc } from "@ckb-ccc/connector-react";
 import type { Channel } from "@nervosnetwork/fiber-js";
 import { useEffect, useState } from "react";
 import { fundingTxStatus } from "../channels/funding-status.ts";
+import { Waiting } from "../ui/Waiting.tsx";
 import { CancelOpening } from "./CancelOpening.tsx";
 
 const CHECK_MS = 10_000;
@@ -47,10 +48,10 @@ export function ChannelState({ channel }: { channel: Channel }) {
       {ready ? (
         <p>Ready: you can spend {ckbOf(channel.local_balance)} CKB.</p>
       ) : (
-        <p>
+        <Waiting>
           Opening ({channel.state.state_name}). It's ready once its funding transaction is confirmed on CKB, usually
           within about two minutes.
-        </p>
+        </Waiting>
       )}
       {!ready && fundingTx && (
         <p>

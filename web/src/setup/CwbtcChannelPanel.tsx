@@ -7,6 +7,7 @@ import { openCwbtcChannel } from "../channels/cwbtc-channel.ts";
 import { refreshChannels, useChannels } from "../channels/use-channels.ts";
 import { startNode } from "../fiber/node.ts";
 import { messageOf } from "../message-of.ts";
+import { Waiting } from "../ui/Waiting.tsx";
 
 type Step = { name: "idle" } | { name: "busy" } | { name: "failed"; message: string };
 
@@ -16,7 +17,7 @@ export function CwbtcChannelPanel() {
   const [step, setStep] = useState<Step>({ name: "idle" });
 
   if (!signer) return null;
-  if (channels.status !== "read") return <p>Checking your channels…</p>;
+  if (channels.status !== "read") return <Waiting>Checking your channels…</Waiting>;
 
   const open = () => {
     setStep({ name: "busy" });
@@ -31,13 +32,14 @@ export function CwbtcChannelPanel() {
 
   if (channels.cwbtc) {
     return (
-      <p>
+      <Waiting>
         The maker opened it and your node accepted it ({channels.cwbtc.state.state_name}). It's ready once its funding
         transaction is confirmed on CKB, usually within about two minutes.
-      </p>
+      </Waiting>
     );
   }
-  if (step.name === "busy") return <p>The maker is opening your cWBTC channel, and your node is accepting it…</p>;
+  if (step.name === "busy")
+    return <Waiting>The maker is opening your cWBTC channel, and your node is accepting it…</Waiting>;
   return (
     <>
       {step.name === "failed" && <p role="alert">Couldn't open your cWBTC channel. {step.message}</p>}

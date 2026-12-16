@@ -48,6 +48,19 @@
   color: var(--up);
 }
 
+/* The step the swap is on shows the spinner where its number would be. */
+.progress li[data-now] {
+  list-style-type: none;
+  color: var(--ink);
+}
+
+.progress li[data-now] > progress {
+  inline-size: 16px;
+  block-size: 16px;
+  margin-inline: -22px 6px;
+  vertical-align: -0.15em;
+}
+
 .note {
   color: var(--muted);
 }

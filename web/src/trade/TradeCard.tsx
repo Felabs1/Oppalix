@@ -10,6 +10,7 @@ import { useMakerLink } from "../fiber/use-maker-link.ts";
 import { SwapDialog } from "../swap-dialog/SwapDialog.tsx";
 import { type Coin, CoinBadge } from "../ui/CoinBadge.tsx";
 import { ArrowRightIcon } from "../ui/icons.tsx";
+import { Spinner } from "../ui/Waiting.tsx";
 import { SwapSummary } from "./SwapSummary.tsx";
 import s from "./trade.module.css";
 import type { Quote } from "./trade-types.ts";
@@ -115,6 +116,7 @@ export function TradeCard() {
         <p className={s.note}>The maker isn't connected. Prices and swaps wait until it's back.</p>
       )}
       <button type="button" className={s.swap} disabled={!canSwap} onClick={() => quote && start(quote)}>
+        {busy && <Spinner />}
         {busy ? "Swapping…" : `${SIDE_NAME[side]} cWBTC`}
         {!busy && <ArrowRightIcon />}
       </button>

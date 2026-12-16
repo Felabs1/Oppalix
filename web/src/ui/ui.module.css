@@ -1,5 +1,5 @@
-/* Pieces several areas share: coin badges, cards, rise/fall chips, the square icon button, and the Copy
-   button with its status (CopyButton.tsx). */
+/* Pieces several areas share: coin badges, cards, rise/fall chips, the square icon button, the Copy
+   button with its status (CopyButton.tsx), and the loading spinner (Waiting.tsx). */
 .badge {
   display: inline-flex;
   align-items: center;
@@ -118,4 +118,57 @@
 
 .copied:not(:empty) {
   margin-inline-start: 12px;
+}
+
+/* The loading spinner, from Modern Web Guidance's spinner guide: a native <progress> with no value, its bar
+   hidden, drawn as a ring whose arc turns. It takes the text's colour and size. A mask hollows the ring, the
+   guide's fallback for background-clip: border-area, which Chrome only has since version 150. */
+.waiting {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+/* Centres the spinner on the first line when the text wraps. */
+.waiting > .spinner {
+  margin-block-start: calc((1lh - 1.1em) / 2);
+}
+
+.spinner {
+  flex-shrink: 0;
+  inline-size: 1.1em;
+  block-size: 1.1em;
+  appearance: none;
+  border: 0;
+  border-radius: 50%;
+  background: conic-gradient(currentColor 0 0.3turn, color-mix(in srgb, currentColor 20%, transparent) 0);
+  mask-image: radial-gradient(farthest-side, transparent calc(100% - 2px), black calc(100% - 2px));
+  animation: spin 1s linear infinite;
+}
+
+.spinner::-webkit-progress-bar,
+.spinner::-webkit-progress-value {
+  display: none;
+}
+
+@keyframes spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+/* With reduced motion it turns slowly instead of stopping, so the page still shows it's working (the
+   guide). base.css stops every animation then, so this needs its own !important. */
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: spin 6s linear infinite !important;
+  }
+}
+
+/* Forced colours remove background gradients, so the spinner draws its own in system colours (the guide). */
+@media (forced-colors: active) {
+  .spinner {
+    forced-color-adjust: none;
+    background: conic-gradient(CanvasText 0 0.3turn, Canvas 0);
+  }
 }

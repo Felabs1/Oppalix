@@ -8,6 +8,7 @@ import { nodeCkbKey, startNode } from "../fiber/node.ts";
 import { explorerTx, shortId } from "../format.ts";
 import { messageOf } from "../message-of.ts";
 import ui from "../ui/ui.module.css";
+import { Waiting } from "../ui/Waiting.tsx";
 import { nodeLock } from "../wallet/node-top-up.ts";
 import { nodeSweep, type Sweep, sendSweep } from "./sweep-node.ts";
 import s from "./withdraw.module.css";
@@ -79,15 +80,15 @@ export function NodeSweep() {
           </button>
         </>
       )}
-      {step.name === "sending" && <p>Sending…</p>}
+      {step.name === "sending" && <Waiting>Sending…</Waiting>}
       {step.name === "sent" && (
-        <p>
+        <Waiting active={!step.committed}>
           Sent in{" "}
           <a href={explorerTx(step.txHash)} target="_blank" rel="noreferrer">
             {shortId(step.txHash)}
           </a>
           . {step.committed ? "It's in your wallet." : "Waiting for CKB to confirm it, usually under a minute."}
-        </p>
+        </Waiting>
       )}
       {step.name === "failed" && <p role="alert">{step.message}</p>}
     </section>

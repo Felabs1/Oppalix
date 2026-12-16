@@ -8,6 +8,7 @@ import { MIN_CHANNEL_CKB, parseChannelCkb, prepareCkbChannel } from "../channels
 import { refreshChannels, useChannels } from "../channels/use-channels.ts";
 import { startNode } from "../fiber/node.ts";
 import { messageOf } from "../message-of.ts";
+import { Waiting } from "../ui/Waiting.tsx";
 import { signFundingTx, walletFundingLock } from "../wallet/funding.ts";
 import { ChannelState } from "./ChannelState.tsx";
 import s from "./setup.module.css";
@@ -58,11 +59,11 @@ export function CkbChannelPanel() {
     });
 
   if (!signer) return null;
-  if (channels.status === "checking") return <p>Checking your channels…</p>;
+  if (channels.status === "checking") return <Waiting>Checking your channels…</Waiting>;
   if (channels.status === "failed") return <p role="alert">Couldn't read your channels. {channels.error}</p>;
   // Signing comes before the channel's state: the channel list shows the new channel while it waits for
   // the signature, and its "Opening" state would otherwise hide the Sign button.
-  if (step.name === "busy") return <p>{step.doing}</p>;
+  if (step.name === "busy") return <Waiting>{step.doing}</Waiting>;
   if (step.name === "sign") {
     return (
       <>
