@@ -1,5 +1,5 @@
 // A browser trade: buying cWBTC with CKB, or selling it back (D28), over the trader's two channels with our
-// maker (P1-3). The same steps as the command-line trader (swap/protocol/trade-client.ts; ARCHITECTURE.md,
+// maker (P1-3). The same steps as the command-line trader (swap/protocol/trade-client.ts; docs/ARCHITECTURE.md,
 // "Swap flow"), run on this page's node through fiber-js. One difference (D3): our invoice is an ordinary
 // one made with the secret P, so the node reveals P by itself once a payment that meets the invoice arrives.
 // https://www.fiber.world/docs/api-reference/payments/invoice and .../payments/payment

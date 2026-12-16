@@ -1,4 +1,4 @@
-// The maker's invoices in a swap: steps 3, 4 and 8 of ARCHITECTURE.md, "Swap flow".
+// The maker's invoices in a swap: steps 3, 4 and 8 of docs/ARCHITECTURE.md, "Swap flow".
 // Step 6, paying out, is in payout.ts. Each function does one step on the maker's
 // node and returns what it learned; the caller prints it. run-swap.ts and the swap
 // service call these.

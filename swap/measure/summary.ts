@@ -26,7 +26,7 @@ export type RoundEnd = {
   serviceStages: Record<string, number>;
 };
 
-// Each stage runs from the previous step to this one (ARCHITECTURE.md, "Swap flow").
+// Each stage runs from the previous step to this one (docs/ARCHITECTURE.md, "Swap flow").
 const STAGES: [string, Step | undefined, Step][] = [
   ["quote and start (steps 1-4)", undefined, "started"],
   ["trader pays (5)", "started", "paid"],

@@ -4,7 +4,7 @@ Oppalix is a fast exchange where traders keep custody of their own funds. It's b
 
 Each trade is an off-chain payment inside a Fiber channel, so a trade doesn't wait for a block or pay an on-chain fee. Every swap is atomic: either both sides complete or neither does. Only the net balance is settled on CKB, when a channel closes.
 
-> **Status: early build.** Two Fiber nodes (a maker and a trader) run locally on **CKB Testnet**, and a script runs a complete atomic swap between them in about a second. There's no swap service or web app yet. See [PROJECT_STATE.md](PROJECT_STATE.md).
+> **Status: early build.** Two Fiber nodes (a maker and a trader) run locally on **CKB Testnet**, and a script runs a complete atomic swap between them in about a second. There's no swap service or web app yet. See [PROJECT_STATE.md](docs/PROJECT_STATE.md).
 
 ## What it does
 
@@ -124,7 +124,7 @@ npm test           # the swap's safety checks and recovery rules
 npm run swap       # one swap: the trader pays 10 CKB for 0.1 cWBTC
 ```
 
-`npm run swap` prints all 8 steps of the swap (see [ARCHITECTURE.md](ARCHITECTURE.md), "Swap flow"), both payment locks, and the channel balances before and after. It exits with an error if any check fails, after cancelling both invoices so nothing stays locked.
+`npm run swap` prints all 8 steps of the swap (see [ARCHITECTURE.md](docs/ARCHITECTURE.md), "Swap flow"), both payment locks, and the channel balances before and after. It exits with an error if any check fails, after cancelling both invoices so nothing stays locked.
 
 ### 8. Test a swap that stops part-way
 
@@ -152,7 +152,7 @@ npm run trade -- 10 --pause-before-pay 25    # stop and restart the service duri
 npm run trade -- 10 --pause-before-settle 25 # same, after the maker has paid out
 ```
 
-The API and its settings are in [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md), D18. `PORT` and `SWAP_LOG` change the port and the log file.
+The API and its settings are in [TECHNICAL_DECISIONS.md](docs/TECHNICAL_DECISIONS.md), D18. `PORT` and `SWAP_LOG` change the port and the log file.
 
 ### 10. Measure swaps
 
@@ -165,16 +165,16 @@ npm run measure -- --held 126                          # all in flight together,
 
 A burst starts its swaps at once, but the early ones finish while later ones start. In a held round each swap waits after receiving its cWBTC until the others have too (or failed, or 30 s passed), so they're all in flight together. Its swap times include that wait.
 
-For each round it prints the completed count, swaps per second, median and p95 swap time, each stage's median and any failures. It also checks that nothing is left held and that the balances moved exactly as quoted. Every swap's timings are saved to `data/measure-<time>.json`. How it measures, and what the numbers don't show: [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md), D19.
+For each round it prints the completed count, swaps per second, median and p95 swap time, each stage's median and any failures. It also checks that nothing is left held and that the balances moved exactly as quoted. Every swap's timings are saved to `data/measure-<time>.json`. How it measures, and what the numbers don't show: [TECHNICAL_DECISIONS.md](docs/TECHNICAL_DECISIONS.md), D19.
 
 ## Documents
 
 | File | Contents |
 |---|---|
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Components, modules and how they communicate |
-| [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md) | Why we chose the main technologies and patterns, and which decisions are still open |
-| [PROJECT_STATE.md](PROJECT_STATE.md) | What's implemented, what's broken and what's next |
-| [TASKS.md](TASKS.md) | Remaining work, in priority order |
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Components, modules and how they communicate |
+| [TECHNICAL_DECISIONS.md](docs/TECHNICAL_DECISIONS.md) | Why we chose the main technologies and patterns, and which decisions are still open |
+| [PROJECT_STATE.md](docs/PROJECT_STATE.md) | What's implemented, what's broken and what's next |
+| [TASKS.md](docs/TASKS.md) | Remaining work, in priority order |
 
 ## Documentation we rely on
 

@@ -1,4 +1,4 @@
-// The trader's side of a swap: steps 2, 5 and 7 of ARCHITECTURE.md, "Swap flow",
+// The trader's side of a swap: steps 2, 5 and 7 of docs/ARCHITECTURE.md, "Swap flow",
 // for a buy or a sell (legs.ts). Each function does one step on the trader's node
 // and returns what it learned; the caller prints it. Step 1 is newSecret() in secret.ts.
 //

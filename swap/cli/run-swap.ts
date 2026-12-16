@@ -1,6 +1,6 @@
 // P0-3: one complete swap between our two local Testnet nodes.
 // The trader sells CKB and buys cWBTC, using two hold invoices locked to the
-// same SHA-256 payment hash. See ARCHITECTURE.md, "Swap flow".
+// same SHA-256 payment hash. See docs/ARCHITECTURE.md, "Swap flow".
 //
 // Usage: npm run swap
 // Needs both nodes running and connected, and the two channels from README step 6.

@@ -18,7 +18,7 @@
 
 - The trader reached the maker with `connect_peer` and `save: false`, so this link isn't saved. Repeat the connect after a restart.
 - Neither node's log shows a warning or error.
-- Files: [scripts/install-fnn.sh](scripts/install-fnn.sh), [scripts/start-node.sh](scripts/start-node.sh), [nodes/maker/config.yml](nodes/maker/config.yml), [nodes/trader/config.yml](nodes/trader/config.yml), [.gitignore](.gitignore).
+- Files: [scripts/install-fnn.sh](../scripts/install-fnn.sh), [scripts/start-node.sh](../scripts/start-node.sh), [nodes/maker/config.yml](../nodes/maker/config.yml), [nodes/trader/config.yml](../nodes/trader/config.yml), [.gitignore](../.gitignore).
 
 **P0-2: two channels between the maker and the trader.** Verified 2026-12-10. Both are `ChannelReady` and public.
 
@@ -35,7 +35,7 @@
   - Who sent it is unknown. The maker's address has never been in this repo. Our guess, not confirmed: someone saw it in the faucet's public transactions on the Testnet explorer.
 - Each funding transaction logged one `WARN … already in pool` on the maker. The docs don't mention this message. Our reading: the node submitted a transaction the CKB mempool already had. Both transactions were committed and both channels reached `ChannelReady`, so it did no harm.
 
-**P0-3: the swap protocol, success path.** Verified 2026-12-10 with `npm run swap` ([swap/cli/run-swap.ts](swap/cli/run-swap.ts)):
+**P0-3: the swap protocol, success path.** Verified 2026-12-10 with `npm run swap` ([swap/cli/run-swap.ts](../swap/cli/run-swap.ts)):
 
 | Run | Settings | Result |
 |---|---|---|

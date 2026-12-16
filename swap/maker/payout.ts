@@ -1,4 +1,4 @@
-// Step 6 of a swap, the maker paying out (ARCHITECTURE.md, "Swap flow"): once the
+// Step 6 of a swap, the maker paying out (docs/ARCHITECTURE.md, "Swap flow"): once the
 // trader's payment is held, plan the time limits, pay the trader's invoice, and
 // check the lock the payment really got. cWBTC for a buy, CKB for a sell (legs.ts).
 // The swap service and run-swap.ts call these.
