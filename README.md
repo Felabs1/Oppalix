@@ -8,8 +8,6 @@ Live on CKB Testnet: **https://oppalix.felabs.dev**
 
 The 5-minute demo: a short pitch, then one full trade on the live site. Click the picture to watch it on YouTube.
 
-![The Oppalix trading page: the cWBTC/CKB price chart and the Buy card](docs/images/trading.webp)
-
 ## What it is
 
 Centralized exchanges are fast, but they hold your money. On-chain exchanges let you keep it, but every trade waits for a block and pays a network fee.
@@ -64,6 +62,12 @@ Then:
 6. To get your funds back: wallet menu → **Your profile** → **Withdraw**. When the channels have closed, press **Send to my wallet**.
 
 You can follow every transaction on https://testnet.explorer.nervos.org.
+
+Before a trade, the Buy card shows the live quote:
+
+![The Oppalix trading page: the cWBTC/CKB price chart and the Buy card](docs/images/trading.webp)
+
+After it, the swap window shows each step and what you got:
 
 ![A finished swap: each step ticked, then "You got 0.00000027 cWBTC for 9.71310408 CKB"](docs/images/swap.webp)
 
