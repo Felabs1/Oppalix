@@ -236,17 +236,23 @@ scripts/   install Fiber, start a node
 docs/      architecture, decisions, test results, tasks
 ```
 
-## Known limitations
+## Limits of this version
 
-- CKB Testnet only, one pair (CKB ↔ cWBTC), and one market maker, which we run.
-- Prices come from Binance, plus a 1% spread for the maker. If Binance can't be reached, the service stops quoting.
-- The maker pays a seller only from that trader's own channel. After BTC rises more than about 2%, you can't sell all your cWBTC back at once. The quote is refused before anything moves.
-- Setup takes a few minutes and about 460 CKB. You get it back when you withdraw, less small fees.
-- Desktop Chrome and Edge only.
-- Your node's keys are stored unencrypted in the browser, with no backup. If the maker force-closes a channel while you're away, your share goes to your node's key, so clearing the site's data with channels open can lose funds.
-- The swap API has no login or rate limit yet.
-- If you reload while JoyID is signing, the page shows "Opening" for up to 5 minutes, until Fiber drops the request.
-- Known bug: **Send to my wallet** can fail the first time with "TransactionFailedToResolve". Refresh the page and try again.
+### Choices we made for the hackathon
+
+- **CKB Testnet only,** so nobody risks real money while trying it.
+- **One pair and one market maker:** CKB ↔ cWBTC, with a maker we run. More tokens come next.
+- **Prices from Binance, plus a 1% spread for the maker.** If Binance can't be reached, the service stops quoting instead of guessing.
+- **Desktop Chrome and Edge only.** The page's Fiber node needs browser features only they have for now.
+- **No passphrase or key backup for your node,** so traders never see a key screen. The keys stay in your browser, and clearing its data with channels open can lose your funds, so withdraw first. A key backup comes before mainnet.
+- **No login or rate limit on the swap API yet.** They come before mainnet.
+- **Setup takes a few minutes.** Opening the two channels waits for CKB blocks, and it uses about 460 CKB, which you get back when you withdraw. After that, each trade takes about two seconds.
+
+### Known issues, and what's next
+
+- **Selling everything back after a big rise.** The maker pays a seller only from that trader's own channel, so after BTC rises more than about 2%, you can't sell all your cWBTC back at once. The quote is refused before anything moves. Next: we're researching two ways for the maker to pay out in full.
+- **Reloading while JoyID signs.** The page then shows "Opening" for up to 5 minutes, until Fiber drops the request. Next: a cancel button for that case.
+- **"Send to my wallet" can fail the first time** with "TransactionFailedToResolve". Refreshing the page and trying again works. Next: find and fix the cause.
 
 The live demo depends on outside services: the public CKB Testnet RPC, Binance, JoyID, and our server behind a Cloudflare tunnel.
 
