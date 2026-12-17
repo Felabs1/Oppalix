@@ -1,184 +1,256 @@
 # Oppalix
 
-Oppalix is a fast exchange where traders keep custody of their own funds. It's built on [Fiber Network](https://www.fiber.world/docs), the payment channel network on Nervos CKB.
+Trade CKB for Bitcoin on CKB in about two seconds, without handing your funds to anyone.
 
-Each trade is an off-chain payment inside a Fiber channel, so a trade doesn't wait for a block or pay an on-chain fee. Every swap is atomic: either both sides complete or neither does. Only the net balance is settled on CKB, when a channel closes.
+Live on CKB Testnet: **https://oppalix.felabs.dev**
 
-> **Status: early build.** Two Fiber nodes (a maker and a trader) run locally on **CKB Testnet**, and a script runs a complete atomic swap between them in about a second. There's no swap service or web app yet. See [PROJECT_STATE.md](docs/PROJECT_STATE.md).
+[![Watch the Oppalix demo on YouTube](https://img.youtube.com/vi/N71U5o8t-KQ/maxresdefault.jpg)](https://youtu.be/N71U5o8t-KQ)
 
-## What it does
+The 5-minute demo: a short pitch, then one full trade on the live site. Click the picture to watch it on YouTube.
 
-- A trader opens a Fiber channel with the Oppalix market-maker node, either from a browser wallet or from their own Fiber node.
-- The trader asks for a quote and swaps between CKB and a token. The first pair is **CKB ↔ cWBTC**, a Testnet token.
-- Each swap uses **two hold invoices locked to the same payment hash**, so neither side can take both assets.
-- Later: swaps to and from Bitcoin Lightning through Fiber's Cross-Chain Hub.
+![The Oppalix trading page: the cWBTC/CKB price chart and the Buy card](docs/images/trading.webp)
 
-**Who it's for:** active traders and market makers who want exchange-level speed without handing their funds to an exchange.
+## What it is
 
-## How to run
+Centralized exchanges are fast, but they hold your money. On-chain exchanges let you keep it, but every trade waits for a block and pays a network fee.
 
-Right now this sets up the two local Testnet nodes, task P0-1. It follows Fiber's [Transfer Stablecoins](https://www.fiber.world/docs/quick-start/transfer-stablecoin) guide and needs an **Apple Silicon Mac**. Run every command from the repo root.
+Oppalix keeps the speed and lets you keep your funds. Your money sits in a [Fiber](https://www.fiber.world/docs) payment channel that only you and the market maker can move. Each trade is an off-chain payment inside that channel: about two seconds, no network fee, and either both sides happen or neither does. When you're done, everything goes back to your own wallet.
 
-### Prerequisites
+The first pair is CKB ↔ cWBTC, a Bitcoin token on CKB Testnet.
 
-| Need | Why |
-|---|---|
-| [`ckb-cli`](https://github.com/nervosnetwork/ckb-cli) | Creates each node's CKB account and key |
-| Testnet CKB, at least 500 per node | From the [CKB faucet](https://faucet.nervos.org). A cWBTC channel reserves 185 CKB per side |
-| Testnet cWBTC for the maker | From the [cWBTC faucet](https://faucet-cwbtc.ckb.dev/), which sends 100 cWBTC |
-| Node.js 24 or newer, with npm | Runs the swap script (TypeScript, run directly by Node), and later the web app |
+You don't install a node or write down a seed phrase. The page runs its own Fiber node, and you sign in with a JoyID passkey.
 
-### 1. Install the Fiber node
+## How it uses Fiber
+
+```
+Your browser                                 Oppalix server
+  Oppalix page  ───────── HTTPS ─────────►  swap service (quotes, swaps)
+  Fiber node (fiber-js) ◄── WebSocket ──►  Fiber node (the market maker)
+  JoyID wallet (signs)
+```
+
+**Setup, once.**
+
+1. Your browser's node opens a CKB channel to the maker. JoyID funds it and signs the funding transaction ([external funding](https://www.fiber.world/docs/concept/channels/external-funding)).
+2. Your wallet sends 260 CKB to your browser node. A token channel needs a 185 CKB reserve from each side ([Transfer Stablecoins](https://www.fiber.world/docs/quick-start/transfer-stablecoin)).
+3. The maker opens a cWBTC channel to your node. No signature needed.
+
+**A trade is an atomic swap.**
+
+1. Your node picks a secret and makes an invoice for the cWBTC, locked to the secret's hash.
+2. The maker answers with a [hold invoice](https://www.fiber.world/docs/concept/payments/hold-invoice) for your CKB, locked to the same hash.
+3. You pay the CKB. The maker can't collect it yet, because it doesn't know the secret.
+4. The maker pays your cWBTC invoice. Your node accepts it, and that reveals the secret.
+5. The maker uses the secret to collect your CKB.
+
+If a swap stops before step 4, both invoices are cancelled and your CKB comes back.
+
+**Withdrawing** closes both channels cooperatively, straight to your JoyID wallet. Then your node sends back the CKB it still holds.
+
+## Try it
+
+You need:
+
+- desktop Chrome or Edge. The page's Fiber node needs browser features that others don't have yet ([WASM node](https://www.fiber.world/docs/build/sdk/wasm-node)).
+- a JoyID wallet with about 500 Testnet CKB, from https://faucet.nervos.org
+
+Then:
+
+1. Open https://oppalix.felabs.dev and wait a few seconds for the maker to show as connected.
+2. **Connect wallet** and choose JoyID.
+3. **Open your CKB channel.** The minimum is 200 CKB: 100 to trade with, and a 100 CKB reserve you get back. Sign in JoyID, then wait 1–2 minutes for CKB to confirm it.
+4. Send your node 260 CKB (one JoyID signature), then **Open your cWBTC channel**. Another 1–2 minutes.
+5. Type an amount of CKB, check the quote, and press **Buy**. The Sell tab sells cWBTC back.
+6. To get your funds back: wallet menu → **Your profile** → **Withdraw**. When the channels have closed, press **Send to my wallet**.
+
+You can follow every transaction on https://testnet.explorer.nervos.org.
+
+![A finished swap: each step ticked, then "You got 0.00000027 cWBTC for 9.71310408 CKB"](docs/images/swap.webp)
+
+Keep one Oppalix tab open, and keep it open while signing and swapping. Your node's keys live in that browser, so withdraw before you clear its data or switch browsers.
+
+## Run it on your own machine
+
+This runs your own market maker, swap service and web app on CKB Testnet. The trader is still the browser page.
+
+You need:
+
+- an Apple Silicon Mac (the install script downloads Fiber's macOS build)
+- Node.js 24 or newer
+- [ckb-cli](https://github.com/nervosnetwork/ckb-cli), to create the maker's key
+- Chrome, and a JoyID wallet with Testnet CKB, as above
+- for the maker: at least 1,000 Testnet CKB from https://faucet.nervos.org and 100 cWBTC from https://faucet-cwbtc.ckb.dev/
+
+### 1. Install
 
 ```bash
+git clone https://github.com/Felabs1/Oppalix.git
+cd Oppalix
+npm ci
+npm --prefix web ci
 ./scripts/install-fnn.sh
 ```
 
-This downloads the official `fnn` v0.10.1 release (about 24 MB) into `bin/` and prints its version.
+The last line downloads Fiber's official `fnn` v0.10.1 (about 24 MB) into `bin/`.
 
-### 2. Create a key for each node
-
-Do this twice: once for `maker`, once for `trader`. `account new` asks for an account password and prints a `lock_arg`.
+### 2. Create the maker's key
 
 ```bash
 ckb-cli --url https://testnet.ckbapp.dev/ account new
 ```
 
-Then, inside `nodes/<node>/`:
+It asks for a password and prints a `lock_arg`. Then:
 
 ```bash
-mkdir -p ckb
-ckb-cli --url https://testnet.ckbapp.dev/ account export --lock-arg <LOCK_ARG> --extended-privkey-path ./ckb/exported-key
-sed -n '1{s/^0x//;p;}' ./ckb/exported-key > ./ckb/key   # 64 hex characters, no 0x
-chmod 600 ./ckb/key
-rm ./ckb/exported-key   # plain-text copy; the node only needs ckb/key
-```
-
-Git ignores everything in `nodes/*/` except `config.yml`, so keys can't be committed.
-
-### 3. Fund the addresses
-
-Get each node's `ckt1…` Testnet address, then use the faucets above:
-
-```bash
+mkdir -p nodes/maker/ckb
+ckb-cli --url https://testnet.ckbapp.dev/ account export --lock-arg <LOCK_ARG> --extended-privkey-path nodes/maker/ckb/exported-key
+sed -n '1{s/^0x//;p;}' nodes/maker/ckb/exported-key > nodes/maker/ckb/key
+chmod 600 nodes/maker/ckb/key
+rm nodes/maker/ckb/exported-key
 ckb-cli --url https://testnet.ckbapp.dev/ util key-info --privkey-path nodes/maker/ckb/key
 ```
 
-### 4. Start the nodes
+The last command shows the maker's `ckt1…` address. Send it CKB and cWBTC from the two faucets.
 
-Use one terminal for each node:
+Git ignores everything in `nodes/*/` except `config.yml`, so the key can't be committed.
+
+### 3. Start the maker
 
 ```bash
 ./scripts/start-node.sh maker
-./scripts/start-node.sh trader
 ```
 
-The script asks for the node's password, with hidden input. On the first start it asks twice, and `fnn` then encrypts `ckb/key` with that password. Every later start needs the same password.
+It asks for a password for the node's key, twice the first time, and Fiber encrypts the key with it. Keep this terminal open.
 
-| Node | P2P | RPC (localhost only) | Config |
-|---|---|---|---|
-| maker | `0.0.0.0:8228` | `127.0.0.1:8227` | [nodes/maker/config.yml](nodes/maker/config.yml) |
-| trader | `127.0.0.1:8238` | `127.0.0.1:8237` | [nodes/trader/config.yml](nodes/trader/config.yml) |
-
-### 5. Check them and connect them
+In a new terminal, get the maker's pubkey:
 
 ```bash
-bin/fnn-cli info                                   # maker: version 0.10.1, pubkey, cWBTC in udt_cfg_infos
-bin/fnn-cli --url http://127.0.0.1:8237 info       # trader
-bin/fnn-cli --url http://127.0.0.1:8237 peer connect_peer --address "/ip4/127.0.0.1/tcp/8228" --pubkey <MAKER_PUBKEY> --save false
-bin/fnn-cli peer list_peers                        # the trader's pubkey should be listed
+bin/fnn-cli info
 ```
 
-### 6. Open the channels
+The maker's settings are in [nodes/maker/config.yml](nodes/maker/config.yml): Fiber's Testnet template, with cWBTC added to `udt_whitelist`.
 
-A swap needs two channels, each funded by the side that pays through it. Both commands come from the Fiber docs. This only needs doing once: the channels stay open across restarts, but run step 5's `connect_peer` again after a restart.
+### 4. Point the web app at your maker
 
-**CKB channel, opened by the trader.** This follows [Basic Transfer](https://www.fiber.world/docs/quick-start/basic-transfer). The amount is in shannons: 100000000000 = 1,000 CKB.
+Create `web/.env.development.local` with your maker's pubkey:
+
+```
+VITE_MAKER_PUBKEY=<pubkey from fnn-cli info>
+```
+
+The page refuses to trade with any other maker.
+
+### 5. Start the swap service and the web app
 
 ```bash
-bin/fnn-cli --url http://127.0.0.1:8237 channel open_channel --pubkey <MAKER_PUBKEY> --funding-amount 100000000000 --public true
+npm run service
 ```
-
-**cWBTC channel, opened by the maker.** This follows [Transfer Stablecoins](https://www.fiber.world/docs/quick-start/transfer-stablecoin). The amount is in raw cWBTC units: 5000000000 = 50 cWBTC.
 
 ```bash
-bin/fnn-cli channel open_channel --pubkey <TRADER_PUBKEY> --funding-amount 5000000000 --public true --funding-udt-type-script '{"code_hash":"0x25c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb","hash_type":"type","args":"0x9a1086531ed6dc69e0bd44cef5278e03faf3015b31aff60b08fb87663ce8507100000000"}'
+npm --prefix web run dev
 ```
 
-Each node accepts the other's request automatically. Then wait until `state.state_name` is `ChannelReady` on both nodes, which took about 1–2 minutes for us:
+Run each in its own terminal. The service needs internet access for Binance's prices. Open http://127.0.0.1:5173 in Chrome and follow **Try it** from step 2.
+
+### Settings
+
+| Part | Setting | Default |
+|---|---|---|
+| Swap service | `MAKER_RPC`: the maker's RPC | `http://127.0.0.1:8227` |
+| | `PORT` | `8300` |
+| | `SWAP_LOG`: every swap's progress, resumed after a restart | `data/swaps.log` |
+| | `ALLOWED_ORIGIN`: the one website allowed to call the API | none (the dev server proxies `/api`) |
+| Web app | `VITE_MAKER_PUBKEY` | our development maker |
+| | `VITE_MAKER_ADDRESS` | `/ip4/127.0.0.1/tcp/8228/ws` |
+| | `VITE_SERVICE_URL` | `/api` |
+
+The live site is built with [web/.env.production](web/.env.production):
+
+```
+VITE_MAKER_PUBKEY=0347e2fd758a4457f2be8f88b8b9ba60fad7efa134bf1227cde44b6a0ecb494f3a
+VITE_MAKER_ADDRESS=/dns4/oppalix-fiber.felabs.dev/tcp/443/wss
+VITE_SERVICE_URL=https://oppalix-api.felabs.dev
+```
+
+### Checks
 
 ```bash
-bin/fnn-cli channel list_channels
-bin/fnn-cli --url http://127.0.0.1:8237 channel list_channels
+npm run typecheck
+npm run lint
+npm test
+npm --prefix web run build
 ```
 
-### 7. Run a swap
+<details>
+<summary><b>Optional: trade from the command line</b></summary>
 
-Both nodes must be running and connected (step 5), with the channels from step 6.
+A second native node can stand in for the trader. It's how we tested the swap and its failure cases before the web app existed.
 
-```bash
-npm install        # dev-only: TypeScript, Node types and Biome
-npm run typecheck  # tsc --noEmit, strict, no unused code
-npm run lint       # Biome: formatting, lint rules, import order (npm run lint:fix applies fixes)
-npm test           # the swap's safety checks and recovery rules
-npm run swap       # one swap: the trader pays 10 CKB for 0.1 cWBTC
+1. Repeat steps 2 and 3 with `trader` in place of `maker`, and fund it with at least 1,500 Testnet CKB. Its RPC is `127.0.0.1:8237`.
+2. Connect it to the maker:
+
+   ```bash
+   bin/fnn-cli --url http://127.0.0.1:8237 peer connect_peer --address "/ip4/127.0.0.1/tcp/8228" --pubkey <MAKER_PUBKEY> --save false
+   ```
+
+3. Open a 1,000 CKB channel from the trader, and a 50 cWBTC channel from the maker. Wait until both show `ChannelReady` in `channel list_channels`, about 1–2 minutes.
+
+   ```bash
+   bin/fnn-cli --url http://127.0.0.1:8237 channel open_channel --pubkey <MAKER_PUBKEY> --funding-amount 100000000000 --public true
+   bin/fnn-cli channel open_channel --pubkey <TRADER_PUBKEY> --funding-amount 5000000000 --public true --funding-udt-type-script '{"code_hash":"0x25c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb","hash_type":"type","args":"0x9a1086531ed6dc69e0bd44cef5278e03faf3015b31aff60b08fb87663ce8507100000000"}'
+   ```
+
+4. Trade:
+
+   ```bash
+   npm run swap                  # one swap straight between the two nodes
+   npm run trade -- 10           # spend up to 10 CKB through the swap service
+   npm run trade -- --sell 30    # sell 30 cWBTC units back
+   ```
+
+5. Break things on purpose:
+
+   ```bash
+   npm run trade -- 10 --no-pay                  # never pay: the service cancels after 60 s
+   npm run trade -- 10 --pause-before-pay 25     # restart the service during the pause
+   STOP_AFTER=5 npm run swap                     # stop mid-swap; prints the payment hash
+   npm run status -- <HASH>
+   npm run recover -- <HASH>                     # the maker settles, cancels or waits
+   ```
+
+6. Measure: `npm run measure -- --sequential 20 --bursts 10,25,50`
+
+</details>
+
+## What's in the repo
+
+```
+web/       the trader's web app: React, fiber-js, and CCC for JoyID
+swap/      the maker's side: swap protocol, pricing, swap service, command-line tools
+nodes/     Fiber node settings: maker, trader, and the live server's maker
+scripts/   install Fiber, start a node
+docs/      architecture, decisions, test results, tasks
 ```
 
-`npm run swap` prints all 8 steps of the swap (see [ARCHITECTURE.md](docs/ARCHITECTURE.md), "Swap flow"), both payment locks, and the channel balances before and after. It exits with an error if any check fails, after cancelling both invoices so nothing stays locked.
+## Known limitations
 
-### 8. Test a swap that stops part-way
+- CKB Testnet only, one pair (CKB ↔ cWBTC), and one market maker, which we run.
+- Prices come from Binance, plus a 1% spread for the maker. If Binance can't be reached, the service stops quoting.
+- The maker pays a seller only from that trader's own channel. After BTC rises more than about 2%, you can't sell all your cWBTC back at once. The quote is refused before anything moves.
+- Setup takes a few minutes and about 460 CKB. You get it back when you withdraw, less small fees.
+- Desktop Chrome and Edge only.
+- Your node's keys are stored unencrypted in the browser, with no backup. If the maker force-closes a channel while you're away, your share goes to your node's key, so clearing the site's data with channels open can lose funds.
+- The swap API has no login or rate limit yet.
+- If you reload while JoyID is signing, the page shows "Opening" for up to 5 minutes, until Fiber drops the request.
+- Known bug: **Send to my wallet** can fail the first time with "TransactionFailedToResolve". Refresh the page and try again.
 
-```bash
-STOP_AFTER=5 npm run swap         # stop after step 5 (4 to 7 allowed), as if the process crashed; prints H
-npm run status -- <H>             # where the swap stands on both nodes (add --watch to log changes)
-npm run recover -- <H>            # the maker settles, cancels or waits (add --watch to keep waiting)
-```
+The live demo depends on outside services: the public CKB Testnet RPC, Binance, JoyID, and our server behind a Cloudflare tunnel.
 
-`recover` never prints the secret `P`. Run it only when nothing else is working on that hash, including the swap service.
+## Read more
 
-### 9. Run the swap service
+- [Architecture](docs/ARCHITECTURE.md): the parts, and the swap step by step
+- [Technical decisions](docs/TECHNICAL_DECISIONS.md): why it's built this way
+- [Project state](docs/PROJECT_STATE.md): what we tested, with results and transaction hashes
+- [Tasks](docs/TASKS.md): what's next
 
-```bash
-npm run service      # the maker's swap service on http://127.0.0.1:8300; keep it running
-npm run trade -- 10  # in another terminal: the trader spends up to 10 CKB through the service
-npm run trade -- --sell 30  # or sells 30 cWBTC units back for CKB (D28)
-```
-
-The service prices swaps from Binance (an internet connection is needed), logs every swap to `data/swaps.log` (git-ignored), and on start resumes any swap that hadn't finished. `trade` prints each step, then checks that the channel balances moved exactly as quoted. To test failures:
-
-```bash
-npm run trade -- 10 --no-pay                 # never pay: the service cancels after its 60 s window
-npm run trade -- 10 --pause-before-pay 25    # stop and restart the service during the pause
-npm run trade -- 10 --pause-before-settle 25 # same, after the maker has paid out
-```
-
-The API and its settings are in [TECHNICAL_DECISIONS.md](docs/TECHNICAL_DECISIONS.md), D18. `PORT` and `SWAP_LOG` change the port and the log file.
-
-### 10. Measure swaps
-
-With the service running and no other swaps going on:
-
-```bash
-npm run measure -- --sequential 20 --bursts 10,25,50   # every swap spends 1 CKB
-npm run measure -- --held 126                          # all in flight together, past the in-flight cap
-```
-
-A burst starts its swaps at once, but the early ones finish while later ones start. In a held round each swap waits after receiving its cWBTC until the others have too (or failed, or 30 s passed), so they're all in flight together. Its swap times include that wait.
-
-For each round it prints the completed count, swaps per second, median and p95 swap time, each stage's median and any failures. It also checks that nothing is left held and that the balances moved exactly as quoted. Every swap's timings are saved to `data/measure-<time>.json`. How it measures, and what the numbers don't show: [TECHNICAL_DECISIONS.md](docs/TECHNICAL_DECISIONS.md), D19.
-
-## Documents
-
-| File | Contents |
-|---|---|
-| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Components, modules and how they communicate |
-| [TECHNICAL_DECISIONS.md](docs/TECHNICAL_DECISIONS.md) | Why we chose the main technologies and patterns, and which decisions are still open |
-| [PROJECT_STATE.md](docs/PROJECT_STATE.md) | What's implemented, what's broken and what's next |
-| [TASKS.md](docs/TASKS.md) | Remaining work, in priority order |
-
-## Documentation we rely on
-
-- Fiber Network: https://www.fiber.world/docs
-- Nervos CKB: https://docs.nervos.org
-
-The project follows these official docs. Anything they don't cover is marked as an open question or a research item, not stated as fact.
+Built from the [Fiber docs](https://www.fiber.world/docs) and the [Nervos docs](https://docs.nervos.org).
