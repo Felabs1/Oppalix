@@ -1,6 +1,6 @@
 # Project state
 
-**Last updated:** 2026-12-14
+**Last updated:** 2026-12-18
 
 ## Implemented
 
@@ -443,6 +443,13 @@ Left to Felix: the maker's status showing as a bare dot on a phone. Not checked 
 - 14:20:42 UTC, channel `0xc1ccdc55…`, stopped in `SigningCommitment` with both commitment signatures sent: the maker agreed and the transaction was ready for JoyID, but it wasn't signed and submitted within Fiber's 5 minutes (`external_funding_timeout_seconds`, default 300 s), and the page's later call got "Channel not found". How the 5 minutes were split between agreeing, the Sign button and JoyID is unknown.
 - The live maker had 13 free plain cells, 19,127.79 CKB (public Testnet RPC, 14:39 UTC), so its own funds weren't the problem.
 - **Fixes (Felix: "Yes, build both"):** step 2 now checks the wallet's free CKB (CCC's `getBalance`, plain cells) before asking the maker, and says how much it has and needs, pointing to the faucet (`checkWalletCovers`, channels/ckb-channel.ts). Fiber's two common opening errors now show in plain words, and other Fiber errors without their `ErrorObject` wrapper (channels/opening-errors.ts). Unit tests cover both, with the tester's exact error texts. Not yet seen in Chrome.
+
+**A landing page, with the app moved to /app/ (D38).** 2026-12-18, at Felix's request. Built and checked locally, and Felix checked the app at `/app/` in his Chrome. Not deployed yet.
+- **Checked in the in-app browser** against the Mac's maker and swap service: desktop at 1440 and 1280 px and a phone at 375 px, in light and dark. The live price and the 24h chart load, the replay plays once it's on screen and again on "Play it again", and nothing runs off the side on the phone. "Open the app" goes to `/app/`, which loads the app (that browser then shows the "use Chrome" notice, as before).
+- **Checks:** lint, typecheck, 157 tests and the build pass. The build has `dist/index.html` and `dist/app/index.html`; the landing page loads 8.9 kB of its own JavaScript and a 231 kB chunk shared with the app (73 kB gzipped), not the app's 17.6 MB.
+- **Felix's Chrome, 2026-12-18:** the app at `/app/` works against the local maker.
+- **Still to check after deploying:** that the live `/app/` shows the same channels and balances as before.
+- The local packages were reinstalled the same day: both `node_modules` folders and npm's cache had been deleted outside this work.
 
 ## Broken
 

@@ -54,7 +54,7 @@ You need:
 
 Then:
 
-1. Open https://oppalix.felabs.dev and wait a few seconds for the maker to show as connected.
+1. Open https://oppalix.felabs.dev and click **Open the app**. Wait a few seconds for the maker to show as connected.
 2. **Connect wallet** and choose JoyID.
 3. **Open your CKB channel.** The minimum is 200 CKB: 100 to trade with, and a 100 CKB reserve you get back. Sign in JoyID, then wait 1–2 minutes for CKB to confirm it.
 4. Send your node 260 CKB (one JoyID signature), then **Open your cWBTC channel**. Another 1–2 minutes.
@@ -154,7 +154,7 @@ npm run service
 npm --prefix web run dev
 ```
 
-Run each in its own terminal. The service needs internet access for Binance's prices. Open http://127.0.0.1:5173 in Chrome and follow **Try it** from step 2.
+Run each in its own terminal. The service needs internet access for Binance's prices. Open http://127.0.0.1:5173/app/ in Chrome and follow **Try it** from step 2. The landing page is at http://127.0.0.1:5173.
 
 ### Settings
 
@@ -229,7 +229,7 @@ A second native node can stand in for the trader. It's how we tested the swap an
 ## What's in the repo
 
 ```
-web/       the trader's web app: React, fiber-js, and CCC for JoyID
+web/       the landing page (/) and the trader's web app (/app/): React, fiber-js, and CCC for JoyID
 swap/      the maker's side: swap protocol, pricing, swap service, command-line tools
 nodes/     Fiber node settings: maker, trader, and the live server's maker
 scripts/   install Fiber, start a node

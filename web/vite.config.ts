@@ -12,7 +12,10 @@ const ISOLATION_HEADERS = {
 
 // 127.0.0.1 counts as a secure context, which isolation needs, and keeps the server off the network.
 // The dev server may also serve ../swap, whose pure modules the app shares (D23).
+// Two pages (D38): the landing page at / and the app at /app/. Vite's "Multi-Page App" guide
+// (https://vite.dev/guide/build); the top-level input is used in dev and build, relative to this folder.
 export default defineConfig({
+  input: { main: "index.html", app: "app/index.html" },
   plugins: [react()],
   server: {
     host: "127.0.0.1",

@@ -93,6 +93,7 @@ Imports flow one way: entry points → service → roles → data access → tra
 - A web app that connects a CKB wallet through CCC (for example JoyID).
 - It runs a Fiber node inside the browser with `@nervosnetwork/fiber-js`.
 - It opens its CKB channel with **external funding**, so the wallet keeps its key. The maker opens the cWBTC channel to it, and the browser node pays that channel's 185 CKB reserve from its own stored CKB key, which the wallet tops up first (D24).
+- **Two pages (D38):** a landing page at `/` (`web/index.html`) and the app at `/app/` (`web/app/index.html`).
 - For the hackathon it runs in Chromium browsers only (D23). It buys cWBTC with CKB and sells it back (D28). The code lives in `web/`, a separate npm project.
 - **The browser node (P1-3 W2):** fiber-js 0.10.1 with the config in `web/public/fiber-testnet.yml` (no announced address, no bootnodes, nothing accepted automatically). Its node key and CKB key are stored in local storage, and its state in IndexedDB under `oppalix-testnet`. Only one tab runs it at a time. It dials the maker's built-in pubkey and address directly.
 - **The page (D27):** Felix's Trading App design, in `web/src/`:
@@ -109,6 +110,7 @@ Imports flow one way: entry points → service → roles → data access → tra
   | `withdraw/` | Withdrawing (D30): closing both channels cooperatively and following each close, then sending the node's own CKB and cWBTC to the wallet. The steps sit on the profile page; a card shows their progress on the trading page (D34) |
   | `channels/`, `wallet/`, `fiber/` | Channel, wallet and node logic, shared by the above (`use-channels.ts` reads both channels once for the page) |
   | `ui/` | Coin badges, icons, cards, chips and the Copy button |
+  | `landing/` | The landing page at `/` (D38): the live market, speed or safety, the swap's two seconds, the video and three steps. The app itself is at `/app/` |
 
 - For early testing, the trader is a second native `fnn` node in `nodes/trader/`. It uses P2P `127.0.0.1:8238` and RPC `127.0.0.1:8237`, and is driven by scripts.
 

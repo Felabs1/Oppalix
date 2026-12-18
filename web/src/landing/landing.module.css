@@ -1,0 +1,97 @@
+/* The landing page (D38), in the app's colors and type (tokens.css). The header reuses the app's
+   header.module.css; this file lays out the page, the top and the footer. The sections are in
+   sections.module.css and the two cards in cards.module.css. */
+.page {
+  max-inline-size: 1200px;
+  margin-inline: auto;
+  padding: 28px clamp(20px, 5vw, 48px) 40px;
+}
+
+/* Links that look like the app's buttons (base.css), since they go to another page or section. */
+.primary,
+.quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 48px;
+  padding: 0 24px;
+  font-weight: 600;
+  text-decoration: none;
+  border: 1px solid var(--ink);
+  border-radius: var(--pill);
+}
+
+.primary {
+  color: var(--on-ink);
+  background: var(--ink);
+}
+
+.quiet {
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+/* The words on the left and the live market on the right; one above the other on smaller screens. */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  align-items: center;
+  gap: 48px clamp(32px, 5vw, 72px);
+  padding-block: clamp(48px, 8vw, 96px) 0;
+}
+
+@media (width < 960px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.title {
+  font-size: clamp(44px, 6.4vw, 84px);
+  letter-spacing: -0.035em;
+  line-height: 1;
+}
+
+.title span {
+  display: block;
+}
+
+.title span + span {
+  color: var(--muted);
+}
+
+.lead {
+  max-inline-size: 52ch;
+  margin-block-start: 24px;
+  font-size: clamp(17px, 1.8vw, 19px);
+  line-height: 1.5;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-block-start: 32px;
+}
+
+.note {
+  margin-block-start: 16px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-block-start: clamp(80px, 11vw, 128px);
+  padding-block-start: 24px;
+  font-size: 14px;
+  color: var(--muted);
+  border-block-start: 1px solid var(--line);
+}
+
+.footer a {
+  color: var(--ink);
+}

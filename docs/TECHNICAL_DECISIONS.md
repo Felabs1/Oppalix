@@ -583,6 +583,19 @@ Each entry gives the decision, why we made it, and the doc it's based on. Entrie
 - **Sources:** https://www.fiber.world/docs/res/cross-chain-htlc, https://www.fiber.world/docs/api-reference/cross-chain/cch, https://www.fiber.world/docs/quick-start/network-resources, https://www.fiber.world/docs/res/high-level (Future Prospects), https://www.fiber.world/docs/operate/config-reference (`cch`); Fiber v0.10.1 source `crates/fiber-lib/src/cch/actor.rs` and `config.rs`; LND's `sample-lnd.conf` (main branch) and release v0.21.8-beta. Not read: LND's own documentation site.
 - **Decided:** 2026-12-15, by Felix ("Yes, roadmap only").
 
+### D38. A landing page at the site's root, and the app at /app/
+- **What:** https://oppalix.felabs.dev shows a landing page, and the app moved to `/app/`. Vite builds two pages (its "Multi-Page App" guide): `web/index.html` with `src/landing/`, and `web/app/index.html` with the app's `src/main.tsx`. `vite.config.ts` lists both in the top-level `input`, which Vite uses in dev and in the build.
+- **Why:** a first-time visitor used to land straight in an app that starts a Fiber node and asks for a wallet. The landing page explains Oppalix first and loads about 9 kB of its own JavaScript plus 73 kB (gzipped) shared with the app; the app's 7.8 MB (gzipped) loads only at `/app/`.
+- **What's on it, top to bottom:**
+  - The headline and "Open the app", next to the live market: the price, its 24h change and chart, from the swap service's `/prices` routes through the app's own `market/` hooks and `PriceChart` (D17).
+  - Speed or safety, from Felix's pitch deck: a centralized exchange, an on-chain exchange and Oppalix compared on speed, who holds the funds and the cost of a trade.
+  - "What happens in those two seconds": a buy's five steps in the swap window's own words and look (`swap-dialog/`), ticking off over 2.1 s once the card is on screen. Only the total is measured (2.10 to 2.63 s on the live server, D22); the gaps between steps are spaced for the eye. With reduced motion the steps show as done at once.
+  - The demo video, as a picture that opens it on YouTube, then three steps to start, then the footer with the GitHub link.
+- **Traders keep their node:** the browser node's keys (local storage) and state (IndexedDB) belong to the site, not the page's path, so moving the app to `/app/` doesn't lose anyone's node or channels.
+- **Headers:** `public/_headers` still sends the isolation headers on every path (D23), the landing page included.
+- **Sources:** https://vite.dev/guide/build ("Multi-Page App") and https://vite.dev/config/build-options (`build.rolldownOptions`), both for Vite 8.4.2; Vite 8.4.2's own types for the top-level `input` ("Paths are resolved relative to the project root").
+- **Decided:** 2026-12-18, by Felix: a landing page in the same project, then "Yes, rebuild it" for this version after the first plain one.
+
 ## Open decisions
 
 | # | Decision | Options | Notes |

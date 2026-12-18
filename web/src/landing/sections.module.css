@@ -1,0 +1,114 @@
+/* The landing page's sections (Compare.tsx, Sections.tsx): speed or safety, the swap's two seconds, the
+   video, and the three steps. Several columns on a laptop, one on a phone. The video's picture is in
+   cards.module.css. */
+.compare,
+.replay,
+.video,
+.steps {
+  margin-block-start: clamp(88px, 12vw, 136px);
+}
+
+.heading {
+  max-inline-size: 24ch;
+  margin-block-end: 32px;
+  font-size: clamp(30px, 4vw, 44px);
+  letter-spacing: -0.025em;
+}
+
+.options,
+.stepList {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 20px clamp(20px, 3vw, 32px);
+}
+
+.option {
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-box);
+}
+
+/* Oppalix's column stands out like the app's cards. */
+.option[data-ours="true"] {
+  background: var(--card);
+  border-color: var(--ink);
+}
+
+.option h3 {
+  margin-block-end: 8px;
+  font-size: 20px;
+}
+
+.option dl > div {
+  padding-block: 14px;
+  border-block-start: 1px solid var(--line);
+}
+
+.option dt {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.option dd {
+  margin-block-start: 4px;
+  font-weight: 600;
+}
+
+/* Room for the tick or cross on every answer, so the words line up when there's neither. */
+.option dd::before {
+  content: "";
+  display: inline-block;
+  inline-size: 1.4em;
+}
+
+.option dd[data-good="true"]::before {
+  content: "✓" / "";
+  color: var(--up);
+}
+
+.option dd[data-good="false"]::before {
+  content: "✕" / "";
+  color: var(--down);
+}
+
+/* The explanation on the left and the replay card on the right. */
+.replay {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  align-items: center;
+  gap: 32px clamp(32px, 5vw, 72px);
+}
+
+.replayText p {
+  max-inline-size: 52ch;
+  margin-block-start: 14px;
+  color: var(--muted);
+}
+
+.replayText .heading {
+  margin-block-end: 0;
+}
+
+.stepList {
+  padding: 0;
+  list-style: none;
+}
+
+.stepList h3 {
+  font-size: 20px;
+}
+
+.stepList p {
+  margin-block-start: 10px;
+  color: var(--muted);
+}
+
+.number {
+  display: block;
+  margin-block-end: 14px;
+  font-family: var(--font-display);
+  font-size: 56px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--muted);
+}

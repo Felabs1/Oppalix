@@ -1,0 +1,128 @@
+/* The landing page's framed pieces (D38): the live market (LiveMarket.tsx), the swap replay (SwapReplay.tsx)
+   and the video's picture (Sections.tsx), in the trade card's colors and corners. The replay's steps use the
+   swap window's own list style. */
+.card {
+  padding: clamp(20px, 3vw, 28px);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+}
+
+.marketTop {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pair {
+  font-size: 22px;
+}
+
+.live {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-inline-start: auto;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.priceLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-block: 20px 16px;
+}
+
+.price {
+  font-family: var(--font-display);
+  font-size: clamp(34px, 4vw, 52px);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.price span {
+  font-size: 0.5em;
+  color: var(--muted);
+}
+
+.chartEmpty {
+  display: grid;
+  place-items: center;
+  block-size: 240px;
+}
+
+.source {
+  margin-block-start: 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.replayTop {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-block-end: 18px;
+}
+
+.clock {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 600;
+  color: var(--up);
+}
+
+/* Kept in place while hidden, so the button below doesn't jump when it shows. */
+.replayEnd {
+  margin-block: 18px;
+  font-weight: 700;
+  visibility: hidden;
+}
+
+.replayEnd[data-shown] {
+  visibility: visible;
+}
+
+.thumbnail {
+  position: relative;
+  display: block;
+  max-inline-size: 920px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+}
+
+.thumbnail img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+}
+
+/* A round play button in the middle of the picture. */
+.play {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  inline-size: 76px;
+  block-size: 76px;
+  translate: -50% -50%;
+  background: var(--ink);
+  border-radius: 50%;
+}
+
+.play::after {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 54%;
+  translate: -50% -50%;
+  border-block: 13px solid transparent;
+  border-inline-start: 21px solid var(--on-ink);
+}
+
+.caption {
+  margin-block-start: 16px;
+  font-size: 14px;
+  color: var(--muted);
+}
